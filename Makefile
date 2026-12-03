@@ -32,6 +32,8 @@ BEACON_TRANSPORT := NAX_TRANSPORT_PROFILE=$(NAX_TRANSPORT_PROFILE) NAX_STOMP_ADV
 
 ifeq ($(NAX_TRANSPORT_PROFILE),1)
 BEACON_BUILD     := src_beacon/build/smb
+else ifeq ($(NAX_TRANSPORT_PROFILE),2)
+BEACON_BUILD     := src_beacon/build/blob
 else
 BEACON_BUILD     := src_beacon/build/http
 endif

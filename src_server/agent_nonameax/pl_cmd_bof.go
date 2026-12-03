@@ -13,14 +13,29 @@ import (
 	adaptix "github.com/Adaptix-Framework/axc2/v2"
 )
 
-func stompLabel(status byte, slotIdx byte) string {
+var stompFailReasons = [8]string{
+	"",
+	"disabled",
+	"no .text in COFF",
+	"sleepmask gate blocked slot",
+	"no matching slot",
+	"VirtualProtect RW denied",
+	"near-alloc failed (section)",
+	"near-alloc failed (mapFunc)",
+}
+
+func stompLabel(status byte, slotIdx byte, failReason byte) string {
 	if status == 0x01 {
 		if slotIdx == 0xFF {
 			return "[stomp: image-backed (sync)]"
 		}
 		return fmt.Sprintf("[stomp: image-backed (async slot %d)]", slotIdx)
 	}
-	return "[stomp: private fallback]"
+	reason := "unknown"
+	if int(failReason) < len(stompFailReasons) && stompFailReasons[failReason] != "" {
+		reason = stompFailReasons[failReason]
+	}
+	return fmt.Sprintf("[stomp: private fallback — %s]", reason)
 }
 
 func parseBofOutput(ts adaptix.Teamserver, agentId int64, data []byte) (string, string) {
@@ -338,8 +353,11 @@ func resultBofSync(agentData adaptix.AgentData, status byte, cmdId byte, data []
 	if status == STATUS_OK && len(data) > 0 {
 		bofStompLabel := ""
 		parseData := data
-		if len(data) >= 2 {
-			bofStompLabel = stompLabel(data[0], data[1])
+		if len(data) >= 3 {
+			bofStompLabel = stompLabel(data[0], data[1], data[2])
+			parseData = data[3:]
+		} else if len(data) >= 2 {
+			bofStompLabel = stompLabel(data[0], data[1], 0)
 			parseData = data[2:]
 		}
 		displayText, clearText := parseBofOutput(Ts, agentData.Id, parseData)
@@ -364,8 +382,11 @@ func resultBofSync(agentData adaptix.AgentData, status byte, cmdId byte, data []
 func resultJobOutput(agentData adaptix.AgentData, taskIdInt int64, status byte, data []byte) {
 	bofStompLabel := ""
 	parseData := data
-	if (status == JOB_COMPLETE || status == JOB_KILLED) && len(data) >= 2 {
-		bofStompLabel = stompLabel(data[0], data[1])
+	if (status == JOB_COMPLETE || status == JOB_KILLED) && len(data) >= 3 {
+		bofStompLabel = stompLabel(data[0], data[1], data[2])
+		parseData = data[3:]
+	} else if (status == JOB_COMPLETE || status == JOB_KILLED) && len(data) >= 2 {
+		bofStompLabel = stompLabel(data[0], data[1], 0)
 		parseData = data[2:]
 	}
 	jobDisplay, jobClear := parseBofOutput(Ts, agentData.Id, parseData)

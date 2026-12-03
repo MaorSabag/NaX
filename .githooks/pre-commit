@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# NaX-Public pre-commit hook
+# Reads .sync-forbidden and blocks commits that contain private-only content.
+# Install: make install-hooks   (or: git config core.hooksPath .githooks)
+# Override fenced-path check:   NAX_ALLOW_CONFIG=1 git commit ...
+
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+FORBIDDEN="${REPO_ROOT}/.sync-forbidden"
+
+if [ ! -f "$FORBIDDEN" ]; then
+    exit 0
+fi
+
+TOKENS=()
+FILE_GLOBS=()
+FENCED_PATHS=()
+
+while IFS= read -r line; do
+    line="${line%%#*}"
+    line="$(echo "$line" | xargs 2>/dev/null || true)"
+    [ -z "$line" ] && continue
+
+    if [[ "$line" == file:* ]]; then
+        FILE_GLOBS+=("${line#file:}")
+    elif [[ "$line" == path:* ]]; then
+        FENCED_PATHS+=("${line#path:}")
+    else
+        TOKENS+=("$line")
+    fi
+done < "$FORBIDDEN"
+
+FAIL=0
+
+# --- Check 1: forbidden tokens in staged diff content ---
+if [ ${#TOKENS[@]} -gt 0 ]; then
+    PATTERN="$(IFS='|'; echo "${TOKENS[*]}")"
+    MATCHES="$(git diff --cached -U0 -- ':!.sync-forbidden' | grep -inE "$PATTERN" || true)"
+    if [ -n "$MATCHES" ]; then
+        echo "BLOCKED: staged diff contains forbidden token(s):"
+        echo "$MATCHES" | head -20
+        echo ""
+        echo "Tokens matched against: $PATTERN"
+        FAIL=1
+    fi
+fi
+
+# --- Check 2: forbidden filenames among newly staged files ---
+if [ ${#FILE_GLOBS[@]} -gt 0 ]; then
+    STAGED_NEW="$(git diff --cached --name-only --diff-filter=A || true)"
+    if [ -n "$STAGED_NEW" ]; then
+        for glob in "${FILE_GLOBS[@]}"; do
+            while IFS= read -r fpath; do
+                BASENAME="$(basename "$fpath")"
+                # shellcheck disable=SC2254
+                case "$BASENAME" in
+                    $glob)
+                        echo "BLOCKED: new file matches forbidden pattern '$glob': $fpath"
+                        FAIL=1
+                        ;;
+                esac
+            done <<< "$STAGED_NEW"
+        done
+    fi
+fi
+
+# --- Check 3: fenced paths (Config.h, Config_sleepmask.h) ---
+if [ ${#FENCED_PATHS[@]} -gt 0 ] && [ "${NAX_ALLOW_CONFIG:-0}" != "1" ]; then
+    STAGED_ALL="$(git diff --cached --name-only || true)"
+    if [ -n "$STAGED_ALL" ]; then
+        for fenced in "${FENCED_PATHS[@]}"; do
+            if echo "$STAGED_ALL" | grep -qF "$fenced"; then
+                echo "BLOCKED: fenced path staged: $fenced"
+                echo "  Override with: NAX_ALLOW_CONFIG=1 git commit ..."
+                FAIL=1
+            fi
+        done
+    fi
+fi
+
+if [ "$FAIL" -ne 0 ]; then
+    echo ""
+    echo "Commit aborted. Review .sync-forbidden for the full rule set."
+    exit 1
+fi

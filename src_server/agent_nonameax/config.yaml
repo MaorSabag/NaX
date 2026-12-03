@@ -12,4 +12,5 @@ agent_watermark: "a04a4178"   # arbitrary unique 8-hex-char watermark (must be v
 listeners:
   - "NoNameAxHTTP"
   - "NoNameAxSMB"
+  - "NoNameAxBlob"
 multi_listeners: false

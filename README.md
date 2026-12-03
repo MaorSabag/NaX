@@ -35,7 +35,7 @@ Position-independent C2 beacon for the [Adaptix Framework](https://github.com/Ad
 | Mod stomp  | |                | |  + transport | |       | |       |
 +------------+ +----------------+ +--------------+ +-------+ +-------+
                                         |
-                                   HTTP(S) / SMB
+                              HTTP(S) / SMB / Blob
                                         |
 +---------------------------------------------------------------+
 |                  Adaptix Framework Server                      |
@@ -44,6 +44,12 @@ Position-independent C2 beacon for the [Adaptix Framework](https://github.com/Ad
 |  | Profile-driven HTTP    |->|  BuildPayload, CreateCommand|  |
 |  | AES crypto, transforms |  |  ProcessData, AxScript UI   |  |
 |  +------------------------+  +-----------------------------+  |
+|  | listener_nonameax_smb  |                                   |
+|  | Named pipe pivot relay |                                   |
+|  +------------------------+                                   |
+|  | listener_nonameax_blob |                                   |
+|  | Azure Blob storage C2  |                                   |
+|  +------------------------+                                   |
 +---------------------------------------------------------------+
 ```
 
@@ -123,6 +129,7 @@ Full documentation is in the [wiki/](wiki/) folder:
 
 ### Operations
 - **[Build and Deploy](wiki/Build-and-Deploy.md)** -- Prerequisites, build commands, Adaptix setup
+- **[Listeners](wiki/Listeners.md)** -- HTTP, SMB, and Blob transport setup
 - **[Operator Reference](wiki/Operator-Reference.md)** -- All commands with syntax and examples
 
 ## Project Structure
@@ -143,6 +150,9 @@ src_sleepmask/          # Sleepmask BOF (COFF .o, loaded by beacon at runtime)
 src_server/             # Go plugins for Adaptix Framework
   agent_nonameax/       #   Agent extender (build, commands, results, AxScript)
   listener_nonameax_http/  # HTTP listener (profile transforms, crypto)
+  listener_nonameax_smb/   # SMB named pipe listener (pivot relay)
+  listener_nonameax_blob/  # Azure Blob storage transport listener
+  service_nax_store/       # Agent identity persistence service
 profiles/               # Malleable C2 profile JSON files
 scripts/                # Build scripts (pack_nax.py)
 ```

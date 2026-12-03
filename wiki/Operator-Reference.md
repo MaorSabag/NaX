@@ -6,51 +6,50 @@ Quick-reference for all NoNameAx (NaX) beacon commands available in the Adaptix 
 
 ## Command Summary
 
-| Command | ID | Category | Description |
-|---------|----|----------|-------------|
-| `whoami` | `0x10` | Recon | Current Windows identity |
-| `sleep` | `0x11` | Config | Set callback interval and jitter |
-| `terminate thread` | `0x12` | Session | Exit beacon thread only |
-| `terminate process` | `0x13` | Session | Kill entire host process |
-| `cd` | `0x14` | Navigation | Change working directory |
-| `pwd` | `0x15` | Navigation | Print working directory |
-| `mkdir` | `0x16` | File Ops | Create directory |
-| `rmdir` | `0x17` | File Ops | Remove directory (`-rf` for recursive) |
-| `cat` | `0x18` | File Ops | Read file contents |
-| `ls` | `0x19` | Navigation | List directory contents (`-r` for recursive tree) |
-| `bof` | `0x20` | Execution | Execute a Beacon Object File |
-| `execute bof` | `0x20` | Execution | Execute BOF (Extension-Kit compatible) |
-| `screenshot` | `0x21` | Recon | GDI desktop capture |
-| `download` | `0x22` | File Ops | Download file from target |
-| `ps list` | `0x23` | Process | List running processes |
-| `ps kill` | `0x24` | Process | Terminate process by PID |
-| `ps run` | `0x25` | Process | Run a new program |
-| `upload` | `0x26` | File Ops | Upload file to target |
-| `rm` | `0x27` | File Ops | Delete file or directory (`-rf` for recursive) |
-| `job list` | `0x28` | Execution | List active async BOF jobs |
-| `job kill` | `0x29` | Execution | Kill an async BOF job |
-| `watchdog` | `0x2C` | Config | Toggle job watchdog on/off at runtime |
-| `token getuid` | `0x50` | Token | Current effective identity |
-| `token steal` | `0x51` | Token | Duplicate token from a running process |
-| `token use` | `0x52` | Token | Impersonate a stored token by ID |
-| `token list` | `0x53` | Token | List all tokens in the store |
-| `token rm` | `0x54` | Token | Remove a token from the store |
-| `token revert` | `0x55` | Token | Drop impersonation, revert to process token |
-| `token make` | `0x56` | Token | Create token from credentials |
-| `token privs` | `0x57` | Token | List privileges on the current token |
-| `profile` | `0x30` | Config | Update malleable C2 profile at runtime |
-| `bof-stomp` | `0x31` | Config | Reconfigure BOF module stomping |
-| `sleepmask-set` | `0x32` | Config | Rebuild and send sleepmask BOF to agent |
-| `sleepobf-config` | `0x33` | Config | Configure sleep obfuscation at runtime |
-| `chunksize` | `0x34` | Config | Set download chunk size on agent |
-| `dll-notify list` | `0x3A` | Evasion | List DLL load notification callbacks |
-| `dll-notify remove` | `0x3B` | Evasion | Remove all DLL load notification callbacks |
-| `link smb` | `0x38` | Pivoting | Connect to child beacon's named pipe |
-| `unlink` | `0x39` | Pivoting | Disconnect a linked child beacon |
-| `socks start` | -- | Tunneling | Start SOCKS4/5 proxy |
-| `socks stop` | -- | Tunneling | Stop SOCKS proxy |
-| `lportfwd` | -- | Tunneling | Local port forwarding (via Adaptix UI) |
-| `rportfwd` | -- | Tunneling | Reverse port forwarding (via Adaptix UI) |
+| Command | ID | Category | Transport | Description |
+|---------|----|----------|-----------|-------------|
+| `whoami` | `0x10` | Recon | All | Current Windows identity |
+| `sleep` | `0x11` | Config | All | Set callback interval and jitter |
+| `terminate thread` | `0x12` | Session | All | Exit beacon thread only |
+| `terminate process` | `0x13` | Session | All | Kill entire host process |
+| `cd` | `0x14` | Navigation | All | Change working directory |
+| `pwd` | `0x15` | Navigation | All | Print working directory |
+| `mkdir` | `0x16` | File Ops | All | Create directory |
+| `rmdir` | `0x17` | File Ops | All | Remove directory (`-rf` for recursive) |
+| `cat` | `0x18` | File Ops | All | Read file contents |
+| `ls` | `0x19` | Navigation | All | List directory contents (`-r` for recursive tree) |
+| `bof` | `0x20` | Execution | All | Execute a Beacon Object File |
+| `execute bof` | `0x20` | Execution | All | Execute BOF (Extension-Kit compatible) |
+| `screenshot` | `0x21` | Recon | All | GDI desktop capture |
+| `download` | `0x22` | File Ops | All | Download file from target |
+| `ps list` | `0x23` | Process | All | List running processes |
+| `ps kill` | `0x24` | Process | All | Terminate process by PID |
+| `ps run` | `0x25` | Process | All | Run a new program |
+| `upload` | `0x26` | File Ops | All | Upload file to target |
+| `rm` | `0x27` | File Ops | All | Delete file or directory (`-rf` for recursive) |
+| `job list` | `0x28` | Execution | All | List active async BOF jobs |
+| `job kill` | `0x29` | Execution | All | Kill an async BOF job |
+| `token getuid` | `0x50` | Token | All | Current effective identity |
+| `token steal` | `0x51` | Token | All | Duplicate token from a running process |
+| `token use` | `0x52` | Token | All | Impersonate a stored token by ID |
+| `token list` | `0x53` | Token | All | List all tokens in the store |
+| `token rm` | `0x54` | Token | All | Remove a token from the store |
+| `token revert` | `0x55` | Token | All | Drop impersonation, revert to process token |
+| `token make` | `0x56` | Token | All | Create token from credentials |
+| `token privs` | `0x57` | Token | All | List privileges on the current token |
+| `profile` | `0x30` | Config | HTTP | Update malleable C2 profile at runtime |
+| `bof-stomp` | `0x31` | Config | All | Reconfigure BOF module stomping |
+| `sleepmask-set` | `0x32` | Config | All | Rebuild and send sleepmask BOF to agent |
+| `sleepobf-config` | `0x33` | Config | All | Configure sleep obfuscation |
+| `chunksize` | `0x34` | Config | All | Set download chunk size on agent |
+| `dll-notify list` | `0x3A` | Evasion | All | List DLL load notification callbacks |
+| `dll-notify remove` | `0x3B` | Evasion | All | Remove all DLL load notification callbacks |
+| `link smb` | `0x38` | Pivoting | HTTP, Blob | Connect to child beacon's named pipe |
+| `unlink` | `0x39` | Pivoting | HTTP, Blob | Disconnect a linked child beacon |
+| `socks start` | -- | Tunneling | All | Start SOCKS4/5 proxy |
+| `socks stop` | -- | Tunneling | All | Stop SOCKS proxy |
+| `lportfwd` | -- | Tunneling | All | Local port forwarding (via Adaptix UI) |
+| `rportfwd` | -- | Tunneling | All | Reverse port forwarding (via Adaptix UI) |
 
 ---
 
@@ -453,17 +452,6 @@ job kill a1b2c3d4
 
 The task ID is the hex identifier shown by `job list` and in the task output when the async BOF was queued.
 
-### watchdog
-
-Toggle the async BOF watchdog timer at runtime. When enabled (default), jobs that exceed their timeout are automatically killed. Disabling allows long-running BOFs to run indefinitely.
-
-```
-watchdog on
-watchdog off
-```
-
-When the watchdog is disabled, async BOFs will never be killed by timeout — only manual `job kill` will stop them. Re-enabling the watchdog applies to all future jobs; already-running jobs retain their original timeout.
-
 ---
 
 ## SMB Pivoting
@@ -697,7 +685,7 @@ Each DLL in the pool provides one async execution slot. More DLLs means more con
 
 Rebuild the sleepmask BOF from source and send it to the agent. The beacon loads the new BOF via `NaxBofLoadResident` (module-stomped into the dedicated SmSlot DLL), unwires the old gate, and rewires all BeaconGate function pointers to route through the new `sleep_mask()` entry point.
 
-This lets you iterate on sleepmask logic (e.g., adding debug prints, changing wait behavior) without recompiling or redeploying the beacon. The server runs `make clean && make` in `src_sleepmask/` on every invocation, so any source changes you make are picked up automatically.
+This lets you iterate on sleepmask logic (e.g., changing sleep obfuscation behavior, adding debug prints) without recompiling or redeploying the beacon. The server runs `make clean && make` in `src_sleepmask/` on every invocation, so any source changes you make are picked up automatically.
 
 ```
 sleepmask-set [-debug]
@@ -716,10 +704,10 @@ The beacon must have been built with BeaconGate enabled for the gate wrappers to
 
 ### sleepobf-config
 
-Toggle sleep obfuscation at runtime. When enabled, the sleepmask BOF intercepts Sleep calls via BeaconGate and replaces them with `NtWaitForSingleObject` on a dummy event.
+Toggle sleep obfuscation on or off at runtime.
 
 ```
-sleepobf-config {sleep_obf}
+sleepobf-config {on|off}
 ```
 
 | Argument | Values | Description |
@@ -727,8 +715,8 @@ sleepobf-config {sleep_obf}
 | `sleep_obf` | `on` / `off` | Enable or disable sleep obfuscation |
 
 ```
-sleepobf-config on        # enable WFSO sleep obfuscation
-sleepobf-config off       # disable, use plain Sleep()
+sleepobf-config on        # Enable sleep obfuscation
+sleepobf-config off       # Plain Sleep(), no obfuscation
 ```
 
 Changes take effect on the next sleep cycle.

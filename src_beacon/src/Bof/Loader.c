@@ -550,6 +550,7 @@ FUNC INT NaxBofExecute( PNAX_INSTANCE Nax,
     NAX_BOF_CTX* stompCtx = curJob ? &curJob->BofCtx : &Nax->BofCtx;
     stompCtx->Stomped   = prep.Stomped ? 0x01 : 0x00;
     stompCtx->StompSlot = prep.Stomped ? ( curJob ? curJob->StompSlotIdx : 0xFF ) : 0x00;
+    stompCtx->StompFail = prep.Stomped ? STOMP_FAIL_NONE : Nax->BofStompPool.LastStompFail;
 
     if ( prep.Stomped && Nax->CfgEnabled ) {
         BOF_STOMP_SLOT* cfgSlot = NULL;

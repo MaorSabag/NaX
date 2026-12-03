@@ -128,6 +128,7 @@ FUNC VOID   NaxTunnelDispatch( PNAX_INSTANCE Nax, BYTE cmdId, PBYTE args, UINT32
 /* ========= [ Bof/Loader.c ] ========= */
 
 FUNC VOID NaxBofStompInit( PNAX_INSTANCE Nax );
+FUNC VOID NaxBofStompPatchLdr( BOF_STOMP_SLOT* slot );
 FUNC VOID NaxBofFreeResident( PNAX_INSTANCE Nax );
 
 /* ========= [ Transport/Http.c ] ========= */

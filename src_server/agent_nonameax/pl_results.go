@@ -117,8 +117,10 @@ func naxProcessData(agentData adaptix.AgentData, decryptedData []byte) error {
 			return nil
 		}
 
+		var resolvedCmdId byte
 		if cmdIdRaw, ok := pendingCmdIds.LoadAndDelete(taskIdInt); ok {
 			cmdId := cmdIdRaw.(byte)
+			resolvedCmdId = cmdId
 			switch {
 			case status == STATUS_OK && cmdId == CMD_SLEEP && len(data) >= 5:
 				displayText, clearText = resultSleep(agentData, data)
@@ -336,6 +338,9 @@ func naxProcessData(agentData adaptix.AgentData, decryptedData []byte) error {
 		}
 		if Ts != nil {
 			Ts.TsTaskUpdate(agentData.Id, task)
+		}
+		if resolvedCmdId == CMD_UPLOAD && Ts != nil {
+			Ts.TsAgentConsoleOutput(agentData.Id, "", task.MessageType, task.Message, "\n", true)
 		}
 		return nil
 

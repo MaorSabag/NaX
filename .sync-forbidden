@@ -1,0 +1,26 @@
+# .sync-forbidden — single source of truth for private-only content
+# Used by .githooks/pre-commit and the /sync-to-public command.
+#
+# Format:
+#   token lines     — case-insensitive grep against staged diff content
+#   file:<glob>     — basename glob matched against newly staged files
+#   path:<relpath>  — any staged change to this path is blocked
+#                     (override with NAX_ALLOW_CONFIG=1)
+#
+# Blank lines and lines starting with # are ignored.
+
+# --- Forbidden tokens (technique names that must never appear in public) ---
+ekko
+kraken
+stackspoof
+stack_spoof
+STACK_SPOOF
+
+# --- Forbidden filenames (must never be added to public repo) ---
+file:*ekko*
+file:*kraken*
+file:*stack_spoof*
+
+# --- Fenced paths (build-time secrets, never commit) ---
+path:src_beacon/include/Config.h
+path:src_beacon/include/Config_sleepmask.h

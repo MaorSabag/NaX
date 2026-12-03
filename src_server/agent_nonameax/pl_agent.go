@@ -142,31 +142,82 @@ func deleteAgentPivotsFromStore(agentId int64) {
 }
 
 // registerCleanupHooks registers event hooks that clean up persisted data
-// when an agent is terminated from the operator UI.
+// when an agent is terminated or removed from the operator UI.
 func registerCleanupHooks() {
 	if Ts == nil {
 		return
 	}
+
+	// agent.terminate — marks the agent inactive; payload is an opaque struct
+	// with an agentId field. Decode via JSON round-trip (the server-internal
+	// event types are not importable from a plugin).
 	Ts.TsEventHookRegister("agent.terminate", "nax_cleanup_agent", 1, 0, func(data any) error {
-		agentId, ok := data.(int64)
-		if !ok {
+		var evt struct {
+			AgentId int64 `json:"agentId"`
+		}
+		raw, err := json.Marshal(data)
+		if err != nil {
 			return nil
 		}
-		beaconID := ""
-		if raw, found := agentIdToBeaconId.LoadAndDelete(agentId); found {
-			beaconID = raw.(string)
+		if json.Unmarshal(raw, &evt) != nil || evt.AgentId == 0 {
+			return nil
 		}
+		cleanupByAgentId(evt.AgentId)
+		naxLogInfo("agent.terminate cleanup: %d", evt.AgentId)
+		return nil
+	})
+
+	// agent.remove — GUI session deletion; payload wraps the full AgentData
+	// under a JSON key "agent", so we can key off UID directly (no dependency
+	// on the in-memory agentIdToBeaconId map which is empty after restart).
+	Ts.TsEventHookRegister("agent.remove", "nax_cleanup_agent_remove", 1, 0, func(data any) error {
+		var evt struct {
+			Agent struct {
+				Id   int64  `json:"a_id"`
+				UID  []byte `json:"a_uid"`
+				Name string `json:"a_name"`
+			} `json:"agent"`
+		}
+		raw, err := json.Marshal(data)
+		if err != nil {
+			return nil
+		}
+		if json.Unmarshal(raw, &evt) != nil {
+			return nil
+		}
+		if evt.Agent.Name != "NoNameAx" {
+			return nil
+		}
+		beaconID := string(evt.Agent.UID)
 		if beaconID != "" {
 			agentIdentityCache.Delete(beaconID)
 			_ = Ts.TsExtenderDataDelete(extenderNameAgents, beaconID)
 		}
-		agentIdStr := strconv.FormatInt(agentId, 10)
+		agentIdToBeaconId.Delete(evt.Agent.Id)
+		agentIdStr := strconv.FormatInt(evt.Agent.Id, 10)
 		_ = Ts.TsExtenderDataDelete(extenderNameProfiles, agentIdStr)
-		deleteAgentPivotsFromStore(agentId)
-		pendingProfiles.Delete(agentId)
-		naxLogInfo("agent.terminate cleanup: %d", agentId)
+		deleteAgentPivotsFromStore(evt.Agent.Id)
+		pendingProfiles.Delete(evt.Agent.Id)
+		naxLogInfo("agent.remove cleanup: id=%d beaconID=%s", evt.Agent.Id, beaconID)
 		return nil
 	})
+}
+
+// cleanupByAgentId removes all persisted state for the given server-assigned
+// agent ID. Used by the terminate hook where only the ID is available.
+func cleanupByAgentId(agentId int64) {
+	beaconID := ""
+	if raw, found := agentIdToBeaconId.LoadAndDelete(agentId); found {
+		beaconID = raw.(string)
+	}
+	if beaconID != "" {
+		agentIdentityCache.Delete(beaconID)
+		_ = Ts.TsExtenderDataDelete(extenderNameAgents, beaconID)
+	}
+	agentIdStr := strconv.FormatInt(agentId, 10)
+	_ = Ts.TsExtenderDataDelete(extenderNameProfiles, agentIdStr)
+	deleteAgentPivotsFromStore(agentId)
+	pendingProfiles.Delete(agentId)
 }
 
 // CreateAgent decodes the first beacon body and returns a populated AgentData.

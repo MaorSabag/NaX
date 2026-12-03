@@ -8,6 +8,9 @@
  *   .data*   - GCC-emitted WCHAR initialiser copies for local arrays;
  *              -Os lifts compound initializers to .data → must be here
  *              or RIP-relative refs land in zero memory at runtime.
+ *   .text$*  - catch-all for compiler-generated sections (e.g. static
+ *              inline functions emitted via -ffunction-sections land in
+ *              .text$_ZL... — must be placed BEFORE .text$E)
  *   .text$E  - StRipEnd stub             (MUST be last - its return value
  *              equals the loader end address = beacon start in the blob)
  *
@@ -16,7 +19,7 @@
  *
  * No .text$P ("STARDUST-END" marker) - build.py is not used.
  * objcopy --dump-section .text extracts the complete blob; StRipEnd's
- * `add rax, 0x0a` is calibrated for this exact 15-byte .text$E section. */
+ * lea + ret is calibrated for the exact .text$E section size. */
 
 LINK_BASE = 0x0000;
 
@@ -31,6 +34,7 @@ SECTIONS
         *( .text$B );
         *( .rdata* );
         *( .data* );
+        *( .text$[!E]* );
         *( .text$E );
     }
 

@@ -32,6 +32,17 @@ FUNC BOOL NaxSendResult( PNAX_INSTANCE Nax, UINT32 tid, BYTE status, const PBYTE
     return NaxPipeWrite( Nax, hPipe, hWriteEvent, env, env_len );
 }
 
+#elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_BLOB
+
+FUNC BOOL NaxSendResult( PNAX_INSTANCE Nax, UINT32 tid, BYTE status, const PBYTE data, UINT32 data_len, PBYTE frame, UINT32 frame_cap, PBYTE env, UINT32 env_cap, PBYTE resp, UINT32 resp_cap ) {
+    UINT32 frame_len = frame_cap;
+    if ( NaxBuildResult( tid, status, data, data_len, frame, &frame_len ) != NAX_OK ) return FALSE;
+    UINT32 env_len = env_cap;
+    if ( NaxEncrypt( Nax, frame, frame_len, env, &env_len ) != NAX_OK ) return FALSE;
+    UINT32 resp_len = resp_cap;
+    return ( NaxSend( Nax, NULL, Nax->SessionId, env, env_len, resp, &resp_len ) == NAX_OK );
+}
+
 #endif
 
 /* ========= [ NaxRelayAll ] ========= */
@@ -51,6 +62,9 @@ FUNC BOOL NaxRelayAll( PNAX_INSTANCE Nax, PBYTE result, UINT32 result_cap, PBYTE
                 return FALSE;
 #elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_SMB
             if ( ! NaxSendResult( Nax, 0, NAX_STATUS_OK, piv_cur + 4, entryLen, frame, frame_cap, env, env_cap, ctx->hPipe, ctx->hWriteEvent ) )
+                return FALSE;
+#elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_BLOB
+            if ( ! NaxSendResult( Nax, 0, NAX_STATUS_OK, piv_cur + 4, entryLen, frame, frame_cap, env, env_cap, ctx->Resp, ctx->RespCap ) )
                 return FALSE;
 #endif
             piv_cur += 4 + entryLen;
@@ -78,6 +92,9 @@ FUNC BOOL NaxRelayAll( PNAX_INSTANCE Nax, PBYTE result, UINT32 result_cap, PBYTE
 #elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_SMB
             if ( ! NaxSendResult( Nax, tid, NAX_STATUS_OK, result + doff + 8, dlen, frame, frame_cap, env, env_cap, ctx->hPipe, ctx->hWriteEvent ) )
                 return FALSE;
+#elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_BLOB
+            if ( ! NaxSendResult( Nax, tid, NAX_STATUS_OK, result + doff + 8, dlen, frame, frame_cap, env, env_cap, ctx->Resp, ctx->RespCap ) )
+                return FALSE;
 #endif
             doff += 8 + dlen;
         }
@@ -97,6 +114,9 @@ FUNC BOOL NaxRelayAll( PNAX_INSTANCE Nax, PBYTE result, UINT32 result_cap, PBYTE
                 return FALSE;
 #elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_SMB
             if ( ! NaxSendResult( Nax, jtid, jtype, result + joff + 9, jdata, frame, frame_cap, env, env_cap, ctx->hPipe, ctx->hWriteEvent ) )
+                return FALSE;
+#elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_BLOB
+            if ( ! NaxSendResult( Nax, jtid, jtype, result + joff + 9, jdata, frame, frame_cap, env, env_cap, ctx->Resp, ctx->RespCap ) )
                 return FALSE;
 #endif
             joff += 9 + jdata;
@@ -118,6 +138,9 @@ FUNC BOOL NaxRelayAll( PNAX_INSTANCE Nax, PBYTE result, UINT32 result_cap, PBYTE
 #elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_SMB
             if ( ! NaxSendResult( Nax, stid, stype, result + soff + 9, sdata, frame, frame_cap, env, env_cap, ctx->hPipe, ctx->hWriteEvent ) )
                 return FALSE;
+#elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_BLOB
+            if ( ! NaxSendResult( Nax, stid, stype, result + soff + 9, sdata, frame, frame_cap, env, env_cap, ctx->Resp, ctx->RespCap ) )
+                return FALSE;
 #endif
             soff += 9 + sdata;
         }
@@ -134,6 +157,9 @@ FUNC BOOL NaxRelayAll( PNAX_INSTANCE Nax, PBYTE result, UINT32 result_cap, PBYTE
             if ( ! NaxSendResult( Nax, 0, NAX_STATUS_TUNNEL, result, tun_len, frame, frame_cap, env, env_cap, ctx->hPipe, ctx->hWriteEvent ) )
                 return FALSE;
             ctx->TunnelRelayed = TRUE;
+#elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_BLOB
+            if ( ! NaxSendResult( Nax, 0, NAX_STATUS_TUNNEL, result, tun_len, frame, frame_cap, env, env_cap, ctx->Resp, ctx->RespCap ) )
+                return FALSE;
 #endif
         }
     }

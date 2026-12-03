@@ -283,6 +283,7 @@
 #define H_GETCURRENTPROCESS              0xc75b7345u
 
 /* ===== ntdll NT API (added for BOF execution) ===== */
+#define H_NTUNMAPVIEWOFSECTION       0xF69177A5u  /* NtUnmapViewOfSection    */
 #define H_NTALLOCATEVIRTUALMEMORY    0xD58D5A18u  /* NtAllocateVirtualMemory */
 #define H_NTPROTECTVIRTUALMEMORY     0x069FF566u  /* NtProtectVirtualMemory  */
 #define H_NTFREEVIRTUALMEMORY        0x8A45BA47u  /* NtFreeVirtualMemory     */

@@ -240,6 +240,45 @@ func EncodeProfileBodyV1(getUris, postUris, userAgents, headers []string, cookie
 	return buf
 }
 
+/* ========= [ Blob profile ] ========= */
+
+type BlobProfile struct {
+	SasToken       string
+	PollAttempts   uint32
+	PollIntervalMs uint32
+}
+
+// EncodeBlobProfile serializes a BlobProfile into the fixed wire format:
+//
+//	sas_token_len(4LE) | sas_token | poll_attempts(4LE) | poll_interval_ms(4LE)
+func EncodeBlobProfile(bp *BlobProfile) []byte {
+	sas := []byte(bp.SasToken)
+	out := make([]byte, 4+len(sas)+4+4)
+	binary.LittleEndian.PutUint32(out[0:4], uint32(len(sas)))
+	copy(out[4:4+len(sas)], sas)
+	off := 4 + len(sas)
+	binary.LittleEndian.PutUint32(out[off:off+4], bp.PollAttempts)
+	binary.LittleEndian.PutUint32(out[off+4:off+8], bp.PollIntervalMs)
+	return out
+}
+
+// DecodeBlobProfile parses the fixed blob profile wire format.
+func DecodeBlobProfile(data []byte) (BlobProfile, error) {
+	var bp BlobProfile
+	if len(data) < 4 {
+		return bp, errors.New("nax-wire: blob profile too short for SAS length")
+	}
+	sasLen := int(binary.LittleEndian.Uint32(data[0:4]))
+	if 4+sasLen+8 > len(data) {
+		return bp, errors.New("nax-wire: blob profile truncated")
+	}
+	bp.SasToken = string(data[4 : 4+sasLen])
+	off := 4 + sasLen
+	bp.PollAttempts = binary.LittleEndian.Uint32(data[off : off+4])
+	bp.PollIntervalMs = binary.LittleEndian.Uint32(data[off+4 : off+8])
+	return bp, nil
+}
+
 /* ========= [ Profile v2 types ] ========= */
 
 type OutputConfig struct {

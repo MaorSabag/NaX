@@ -33,10 +33,11 @@ static UINT32 JobPackOutput( PNAX_INSTANCE Nax, NAX_BOF_CTX* ctx, PBYTE out, UIN
     BOOL has_text  = ( ctx->Len > 0 );
     BOOL has_media = ( ctx->MediaHead != NULL );
 
-    /* Prepend 2-byte stomp metadata on final drain */
-    if ( includeStompHdr && off + 2 <= out_cap ) {
+    /* Prepend 3-byte stomp metadata on final drain */
+    if ( includeStompHdr && off + 3 <= out_cap ) {
         out[ off++ ] = ctx->Stomped;
         out[ off++ ] = ctx->StompSlot;
+        out[ off++ ] = ctx->StompFail;
     }
 
     if ( has_media ) {

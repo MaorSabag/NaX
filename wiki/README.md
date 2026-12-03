@@ -62,4 +62,5 @@ Build, deploy, and operate.
 | Page | Description |
 |------|-------------|
 | [Build and Deploy](Build-and-Deploy.md) | Prerequisites, Makefile targets, debug vs release, module stomping flags, Go plugin compilation, Adaptix server setup |
+| [Listeners](Listeners.md) | HTTP, SMB, and Blob transport setup — listener configuration, Azure CLI guide, SAS lifecycle, OPSEC considerations, teardown |
 | [Operator Reference](Operator-Reference.md) | Complete command reference — file ops, process management, tokens, BOF, pivoting, tunneling, runtime config (`sleep`, `profile`, `bof-stomp`, `sleepmask-set`, `sleepobf-config`, `chunksize`, `dll-notify`) |

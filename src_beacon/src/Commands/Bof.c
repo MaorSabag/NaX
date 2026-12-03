@@ -69,11 +69,12 @@ FUNC INT NaxCmdBof( PNAX_INSTANCE Nax, UINT32 taskId, const PBYTE args, UINT32 a
     BOOL has_text  = ( Nax->BofCtx.Len > 0 );
     BOOL has_media = ( Nax->BofCtx.MediaHead != NULL );
 
-    /* Prepend 2-byte stomp metadata: [status][slot_idx] */
+    /* Prepend 3-byte stomp metadata: [status][slot_idx][fail_reason] */
     UINT32 off = 0;
-    if ( off + 2 <= *out_len ) {
+    if ( off + 3 <= *out_len ) {
         out[ off++ ] = Nax->BofCtx.Stomped;
         out[ off++ ] = Nax->BofCtx.StompSlot;
+        out[ off++ ] = Nax->BofCtx.StompFail;
     }
 
     if ( has_media ) {

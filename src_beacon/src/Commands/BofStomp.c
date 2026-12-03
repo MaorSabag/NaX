@@ -39,7 +39,7 @@ static VOID CleanupSlot( PNAX_INSTANCE Nax, BOF_STOMP_SLOT* slot, BOOL unload ) 
         Nax->Ntdll.RtlFreeHeap( Nax->Heap, 0, slot->PdataBackup );
 
     if ( unload )
-        Nax->Kernel32.FreeLibrary( (HMODULE)slot->DllBase );
+        Nax->Ntdll.NtUnmapViewOfSection( NtCurrentProcess(), slot->DllBase );
 
     MmZero( slot, sizeof( BOF_STOMP_SLOT ) );
 }
@@ -78,6 +78,7 @@ static BOOL ReloadSlot( PNAX_INSTANCE Nax, PWCHAR dllName, BOF_STOMP_SLOT* slot,
                     MmCopy( slot->PdataBackup, slot->PdataBase, exDir->Size );
             }
 
+            NaxBofStompPatchLdr( slot );
             return TRUE;
         }
     }

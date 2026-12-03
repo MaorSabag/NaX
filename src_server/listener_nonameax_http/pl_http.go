@@ -32,7 +32,7 @@ const naxListenerLogSource = "NoNameAx-HTTP"
 
 func naxListenerLogInfo(format string, args ...any) {
 	if Ts != nil {
-		Ts.TsLogAdd(adaptix.LogStatusInfo, 1, naxListenerLogSource, format, args...)
+		Ts.TsLogAdd(adaptix.LogStatusInfo, 1, naxListenerLogSource, "", format, args...)
 	} else {
 		fmt.Printf("[NoNameAx-HTTP] [*] "+format+"\n", args...)
 	}
@@ -40,7 +40,7 @@ func naxListenerLogInfo(format string, args ...any) {
 
 func naxListenerLogOk(format string, args ...any) {
 	if Ts != nil {
-		Ts.TsLogAdd(adaptix.LogStatusSuccess, 1, naxListenerLogSource, format, args...)
+		Ts.TsLogAdd(adaptix.LogStatusSuccess, 1, naxListenerLogSource, "", format, args...)
 	} else {
 		fmt.Printf("[NoNameAx-HTTP] [+] "+format+"\n", args...)
 	}
@@ -48,7 +48,7 @@ func naxListenerLogOk(format string, args ...any) {
 
 func naxListenerLogErr(format string, args ...any) {
 	if Ts != nil {
-		Ts.TsLogAdd(adaptix.LogStatusError, 0, naxListenerLogSource, format, args...)
+		Ts.TsLogAdd(adaptix.LogStatusError, 0, naxListenerLogSource, "", format, args...)
 	} else {
 		fmt.Printf("[NoNameAx-HTTP] [-] "+format+"\n", args...)
 	}
@@ -184,7 +184,14 @@ func newHTTPServer(name, config string, ts adaptix.Teamserver) (*httpServer, err
 
 func (s *httpServer) bindHost() string             { return s.host }
 func (s *httpServer) bindPort() int                { return s.port }
-func (s *httpServer) profileJSON() ([]byte, error) { return []byte(s.profileRaw), nil }
+func (s *httpServer) profileJSON() ([]byte, error) {
+	var m map[string]any
+	if err := json.Unmarshal([]byte(s.profileRaw), &m); err != nil {
+		return nil, err
+	}
+	m["transport"] = "http"
+	return json.Marshal(m)
+}
 func (s *httpServer) edit(config string) (adaptix.ListenerData, []byte, error) {
 	return adaptix.ListenerData{}, nil, errors.New("listener edit is not available right now — use the per-agent profile command instead")
 }
@@ -546,7 +553,7 @@ func (s *httpServer) writeResponseOrNoTasks(w http.ResponseWriter, agentId int64
 	var payload []byte
 
 	if s.ts != nil {
-		hosted, err := s.ts.TsAgentGetHostedAll(agentId, 0x12c0000)
+		hosted, _, err := s.ts.TsAgentGetHostedAll(agentId, 0x12c0000)
 		if err == nil && len(hosted) > 0 {
 			payload = hosted
 		}

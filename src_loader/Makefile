@@ -47,6 +47,7 @@ CFLAGS   += -falign-labels=1 -fPIC
 CFLAGS   += -Wl,-s,--no-seh,--enable-stdcall-fixup
 CFLAGS   += -Iinclude -masm=intel -fpermissive
 CFLAGS   += -mno-sse -fno-exceptions -fno-builtin
+CFLAGS   += -D__INTRINSIC_DEFINED___faststorefence
 CFLAGS   += -MMD -MP
 CFLAGS   += -DNAX_STOMP_MODE=$(NAX_STOMP_MODE)
 CFLAGS   += -DNAX_EXEC_MODE=$(NAX_EXEC_MODE)

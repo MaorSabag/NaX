@@ -196,10 +196,29 @@ func cmdUpload(agentData adaptix.AgentData, args map[string]any) (adaptix.TaskDa
 	}
 
 	sentBytes := 0
+	needUpload := false
 	taskData := adaptix.TaskData{Type: taskTypeTask, Sync: false}
 
 	taskData.OnDispatch = func(ts any, t *adaptix.TaskData) {
 		tsi := ts.(adaptix.Teamserver)
+
+		if needUpload {
+			pathB := []byte(remotePath)
+			totalArgs := 4 + 4 + len(pathB)
+			uploadData := make([]byte, 1+4+totalArgs)
+			uploadData[0] = CMD_UPLOAD
+			binary.LittleEndian.PutUint32(uploadData[1:5], uint32(totalArgs))
+			uOff := 5
+			binary.LittleEndian.PutUint32(uploadData[uOff:uOff+4], memoryId)
+			uOff += 4
+			binary.LittleEndian.PutUint32(uploadData[uOff:uOff+4], uint32(len(pathB)))
+			uOff += 4
+			copy(uploadData[uOff:], pathB)
+			t.Data = uploadData
+			_ = tsi.TsUploadClose(fileID, adaptix.TRANSFER_STATE_FINISHED)
+			t.Completed = true
+			return
+		}
 
 		chunk, gerr := tsi.TsUploadGetChunk(fileID, chunkSize, false)
 		if gerr != nil {
@@ -234,30 +253,7 @@ func cmdUpload(agentData adaptix.AgentData, args map[string]any) (adaptix.TaskDa
 		sentBytes += len(chunk)
 
 		if sentBytes >= bufferSize {
-			pathB := []byte(remotePath)
-			totalArgs := 4 + 4 + len(pathB)
-			uploadData := make([]byte, 1+4+totalArgs)
-			uploadData[0] = CMD_UPLOAD
-			binary.LittleEndian.PutUint32(uploadData[1:5], uint32(totalArgs))
-			uOff := 5
-			binary.LittleEndian.PutUint32(uploadData[uOff:uOff+4], memoryId)
-			uOff += 4
-			binary.LittleEndian.PutUint32(uploadData[uOff:uOff+4], uint32(len(pathB)))
-			uOff += 4
-			copy(uploadData[uOff:], pathB)
-
-			tsi.TsTaskCreate(agentData.Id, "", "", adaptix.TaskData{
-				Type:     taskTypeTask,
-				AgentId:  agentData.Id,
-				TaskId:   tsi.TsTaskGenID(),
-				Data:     uploadData,
-				Priority: priorityTask,
-				Sync:     false,
-			})
-			_ = tsi.TsUploadClose(fileID, adaptix.TRANSFER_STATE_FINISHED)
-			t.MessageType = adaptix.MESSAGE_SUCCESS
-			t.Message = fmt.Sprintf("Upload #%d finished", fileID)
-			t.Completed = true
+			needUpload = true
 		}
 	}
 

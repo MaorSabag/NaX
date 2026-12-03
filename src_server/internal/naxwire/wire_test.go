@@ -137,3 +137,69 @@ func TestDecodeResultBodyRejectsTruncatedData(t *testing.T) {
 		t.Error("expected error for truncated data field")
 	}
 }
+
+func TestEncodeBlobProfileRoundTrip(t *testing.T) {
+	bp := BlobProfile{
+		SasToken:       "sv=2020-10-02&ss=b&srt=co&sp=rwdl&se=2027-01-01",
+		PollAttempts:   15,
+		PollIntervalMs: 3000,
+	}
+	encoded := EncodeBlobProfile(&bp)
+	got, err := DecodeBlobProfile(encoded)
+	if err != nil {
+		t.Fatalf("DecodeBlobProfile: %v", err)
+	}
+	if got.SasToken != bp.SasToken {
+		t.Errorf("SasToken: got %q, want %q", got.SasToken, bp.SasToken)
+	}
+	if got.PollAttempts != bp.PollAttempts {
+		t.Errorf("PollAttempts: got %d, want %d", got.PollAttempts, bp.PollAttempts)
+	}
+	if got.PollIntervalMs != bp.PollIntervalMs {
+		t.Errorf("PollIntervalMs: got %d, want %d", got.PollIntervalMs, bp.PollIntervalMs)
+	}
+}
+
+func TestDecodeBlobProfileRejectsTooShort(t *testing.T) {
+	if _, err := DecodeBlobProfile([]byte{0x01, 0x00}); err == nil {
+		t.Error("expected error for under-4-byte input")
+	}
+}
+
+func TestDecodeBlobProfileRejectsTruncatedSAS(t *testing.T) {
+	// claims sas_len=100 but only 3 bytes follow
+	bad := []byte{0x64, 0x00, 0x00, 0x00, 0xAA, 0xBB, 0xCC}
+	if _, err := DecodeBlobProfile(bad); err == nil {
+		t.Error("expected error for truncated SAS token")
+	}
+}
+
+func TestDecodeBlobProfileRejectsMissingPollFields(t *testing.T) {
+	// sas_len=2, sas="ab", but no poll_attempts or poll_interval_ms
+	bad := []byte{0x02, 0x00, 0x00, 0x00, 'a', 'b'}
+	if _, err := DecodeBlobProfile(bad); err == nil {
+		t.Error("expected error for missing poll fields after SAS")
+	}
+}
+
+func TestEncodeBlobProfileEmptySAS(t *testing.T) {
+	bp := BlobProfile{
+		SasToken:       "",
+		PollAttempts:   1,
+		PollIntervalMs: 500,
+	}
+	encoded := EncodeBlobProfile(&bp)
+	got, err := DecodeBlobProfile(encoded)
+	if err != nil {
+		t.Fatalf("DecodeBlobProfile with empty SAS: %v", err)
+	}
+	if got.SasToken != "" {
+		t.Errorf("SasToken: got %q, want empty", got.SasToken)
+	}
+	if got.PollAttempts != 1 {
+		t.Errorf("PollAttempts: got %d, want 1", got.PollAttempts)
+	}
+	if got.PollIntervalMs != 500 {
+		t.Errorf("PollIntervalMs: got %d, want 500", got.PollIntervalMs)
+	}
+}

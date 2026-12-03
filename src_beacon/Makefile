@@ -17,6 +17,7 @@ CFLAGS  := -Os -nostdlib -fPIC -fvisibility=hidden \
             -falign-functions=1 -mno-sse -masm=intel \
             -fno-exceptions -fno-builtin \
             -fno-stack-check \
+            -D__INTRINSIC_DEFINED___faststorefence \
             -MMD -MP \
             -w \
             -Iinclude
@@ -33,13 +34,17 @@ CFLAGS += -DNAX_STOMP_ADVANCED=$(NAX_STOMP_ADVANCED)
 # Library linking - SMB variant doesn't need winhttp or iphlpapi
 ifeq ($(NAX_TRANSPORT_PROFILE),1)
 LINK_LIBS := -lbcrypt
+else ifeq ($(NAX_TRANSPORT_PROFILE),2)
+LINK_LIBS := -lwinhttp -lbcrypt
 else
 LINK_LIBS := -lwinhttp -lbcrypt -liphlpapi
 endif
 
-# Transport-specific build directories - HTTP and SMB objects coexist
+# Transport-specific build directories
 ifeq ($(NAX_TRANSPORT_PROFILE),1)
 BUILD   := build/smb
+else ifeq ($(NAX_TRANSPORT_PROFILE),2)
+BUILD   := build/blob
 else
 BUILD   := build/http
 endif
@@ -64,6 +69,9 @@ C_SRCS_CORE := Main.c \
 ifeq ($(NAX_TRANSPORT_PROFILE),1)
 # SMB variant: pipe transport + pivot (for chained pivots)
 C_SRCS_TRANSPORT := Smb.c Relay.c Pivot.c Tunnel.c
+else ifeq ($(NAX_TRANSPORT_PROFILE),2)
+# Blob variant: Azure Blob dead-drop + relay + pivot/tunnel dispatch
+C_SRCS_TRANSPORT := Blob.c Relay.c PackerProfile.c Profile.c Pivot.c Tunnel.c
 else
 # HTTP variant: full HTTP + profile + pivot parent-side
 C_SRCS_TRANSPORT := Http.c HttpCodec.c Smb.c Relay.c PackerProfile.c Profile.c Pivot.c Tunnel.c
@@ -113,8 +121,10 @@ $(OUT_BIN): $(OUT_EXE)
 # link: recompile Config.obj (picks up new Config.h), then re-link.
 # If any header changed since the last full build, rebuild everything instead -
 # stale objects with wrong struct offsets cause silent runtime corruption.
+# Check ALL headers (incl. Config.h) — defines like NAX_SLEEPMASK_LEN affect
+# files beyond Config.c, so a Config.h change must trigger a full rebuild.
 link: | $(BUILD)
-	@if [ -n "$$(find $(STRUCT_HDRS) -newer $(BUILD)/Config.obj 2>/dev/null)" ] || \
+	@if [ -n "$$(find $(HDRS) -newer $(BUILD)/Config.obj 2>/dev/null)" ] || \
 	    [ -n "$$(find src/ -name '*.c' -newer $(BUILD)/Config.obj 2>/dev/null)" ] || \
 	    [ asm/Entry.x64.asm -nt $(BUILD)/Entry.obj 2>/dev/null ]; then \
 	    echo "  WARN  sources changed - full rebuild required"; \
@@ -149,6 +159,7 @@ DEBUG_CFLAGS := -g -O0 -DDEBUG \
                 -mno-sse -masm=intel \
                 -fno-exceptions \
                 -fno-omit-frame-pointer \
+                -D__INTRINSIC_DEFINED___faststorefence \
                 -w \
                 -Iinclude
 
@@ -196,7 +207,7 @@ debug: $(DEBUG_PIC_BIN)
 # debug-link: recompile Config.dpic.obj, then re-link debug build.
 # Falls back to full debug rebuild if headers changed since last build.
 debug-link: | $(BUILD)
-	@if [ -n "$$(find $(STRUCT_HDRS) -newer $(BUILD)/Config.dpic.obj 2>/dev/null)" ] || \
+	@if [ -n "$$(find $(HDRS) -newer $(BUILD)/Config.dpic.obj 2>/dev/null)" ] || \
 	    [ -n "$$(find src/ -name '*.c' -newer $(BUILD)/Config.dpic.obj 2>/dev/null)" ] || \
 	    [ asm/Entry.x64.asm -nt $(BUILD)/Entry.obj 2>/dev/null ]; then \
 	    echo "  WARN  sources changed - full debug rebuild required"; \

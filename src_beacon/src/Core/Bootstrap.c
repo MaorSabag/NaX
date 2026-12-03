@@ -186,6 +186,7 @@ FUNC PNAX_INSTANCE NaxBootstrap( VOID ) {
     Nax->Ntdll.NtQueryVirtualMemory      = (PVOID)NaxGetProc( hNtdll, H_NTQUERYVIRTUALMEMORY );
     Nax->Ntdll.NtOpenProcess             = (PVOID)NaxGetProc( hNtdll, H_NTOPENPROCESS );
     Nax->Ntdll.NtTerminateProcess        = (PVOID)NaxGetProc( hNtdll, H_NTTERMINATEPROCESS );
+    Nax->Ntdll.NtUnmapViewOfSection      = (PVOID)NaxGetProc( hNtdll, H_NTUNMAPVIEWOFSECTION );
 
     /* thread pool + critical section */
     Nax->Ntdll.TpAllocWork                    = (PVOID)NaxGetProc( hNtdll, H_TPALLOCWORK );

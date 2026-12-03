@@ -1,0 +1,7 @@
+extender_type: "listener"
+extender_file: "listener_nonameax_blob.so"
+ax_file: "ax_config.axs"
+
+listener_name: "NoNameAxBlob"
+listener_type: "external"
+protocol: "blob"

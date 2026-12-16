@@ -35,7 +35,7 @@ Position-independent C2 beacon for the [Adaptix Framework](https://github.com/Ad
 | Mod stomp  | |                | |  + transport | |       | |       |
 +------------+ +----------------+ +--------------+ +-------+ +-------+
                                         |
-                              HTTP(S) / SMB / Blob
+                              HTTP(S) / SMB / TCP / Blob
                                         |
 +---------------------------------------------------------------+
 |                  Adaptix Framework Server                      |
@@ -46,6 +46,9 @@ Position-independent C2 beacon for the [Adaptix Framework](https://github.com/Ad
 |  +------------------------+  +-----------------------------+  |
 |  | listener_nonameax_smb  |                                   |
 |  | Named pipe pivot relay |                                   |
+|  +------------------------+                                   |
+|  | listener_nonameax_tcp  |                                   |
+|  | TCP pivot relay        |                                   |
 |  +------------------------+                                   |
 |  | listener_nonameax_blob |                                   |
 |  | Azure Blob storage C2  |                                   |
@@ -129,7 +132,7 @@ Full documentation is in the [wiki/](wiki/) folder:
 
 ### Operations
 - **[Build and Deploy](wiki/Build-and-Deploy.md)** -- Prerequisites, build commands, Adaptix setup
-- **[Listeners](wiki/Listeners.md)** -- HTTP, SMB, and Blob transport setup
+- **[Listeners](wiki/Listeners.md)** -- HTTP, SMB, TCP and Blob transport setup
 - **[Operator Reference](wiki/Operator-Reference.md)** -- All commands with syntax and examples
 
 ## Project Structure
@@ -139,7 +142,7 @@ Makefile                # Top-level: loader + beacon -> nax.x64.bin
 src_beacon/             # PIC shellcode beacon (C, MinGW cross-compile)
   include/              #   Instance.h, Wire.h, Config.h, Macros.h, Bof.h
   src/Core/             #   Bootstrap, Ldr (PEB walk), Config, Crypto, Packer
-  src/Transport/        #   Http.c (WinHTTP), HttpCodec.c, Smb.c
+  src/Transport/        #   Http.c (WinHTTP), HttpCodec.c, Smb.c, Blob.c, Tcp.c
   src/Commands/         #   Dispatch + command handlers + Tunnel.c
   src/Bof/              #   COFF loader, Beacon API, module stomping
 src_loader/             # Stardust UDRL loader
@@ -152,6 +155,7 @@ src_server/             # Go plugins for Adaptix Framework
   listener_nonameax_http/  # HTTP listener (profile transforms, crypto)
   listener_nonameax_smb/   # SMB named pipe listener (pivot relay)
   listener_nonameax_blob/  # Azure Blob storage transport listener
+  listener_nonameax_tcp/   # TCP transport listener (pivot relay)
   service_nax_store/       # Agent identity persistence service
 profiles/               # Malleable C2 profile JSON files
 scripts/                # Build scripts (pack_nax.py)

@@ -13,4 +13,5 @@ listeners:
   - "NoNameAxHTTP"
   - "NoNameAxSMB"
   - "NoNameAxBlob"
+  - "NoNameAxTCP"
 multi_listeners: false

@@ -29,6 +29,7 @@ typedef INT (*NAX_TRANSPORT_FN)(
 #define NAX_TRANSPORT_HTTP  0
 #define NAX_TRANSPORT_SMB   1
 #define NAX_TRANSPORT_BLOB  2
+#define NAX_TRANSPORT_TCP   3
 
 #ifndef NAX_TRANSPORT_PROFILE
 #  define NAX_TRANSPORT_PROFILE NAX_TRANSPORT_HTTP
@@ -51,6 +52,10 @@ FUNC INT NaxHttpGet( PNAX_INSTANCE Nax, const PWCHAR url_w, const PCHAR sid,
 FUNC INT NaxBlobPost( PNAX_INSTANCE Nax, const PWCHAR url_w, const PCHAR sid,
                       const PBYTE body, UINT32 body_len,
                       PBYTE resp_buf, UINT32* resp_len );
+
+FUNC INT NaxTcpPost( PNAX_INSTANCE Nax, const PWCHAR url_w, const PCHAR sid,
+                     const PBYTE body, UINT32 body_len,
+                     PBYTE resp_buf, UINT32* resp_len );
 
 FUNC INT NaxHttpGetOrPost( PNAX_INSTANCE Nax, const PWCHAR url_w, const PCHAR sid,
                            const PBYTE body, UINT32 body_len,
@@ -82,6 +87,10 @@ typedef struct _NAX_RELAY_CTX {
 #elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_BLOB
     PBYTE  Resp;
     UINT32 RespCap;
+#elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_TCP
+    UINT_PTR Sock;
+    BOOL     DataRelayed;
+    BOOL     TunnelRelayed;
 #endif
 } NAX_RELAY_CTX;
 
@@ -93,6 +102,8 @@ FUNC BOOL NaxSendResult( PNAX_INSTANCE Nax, UINT32 tid, BYTE status, const PBYTE
 FUNC BOOL NaxSendResult( PNAX_INSTANCE Nax, UINT32 tid, BYTE status, const PBYTE data, UINT32 data_len, PBYTE frame, UINT32 frame_cap, PBYTE env, UINT32 env_cap, HANDLE hPipe, HANDLE hWriteEvent );
 #elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_BLOB
 FUNC BOOL NaxSendResult( PNAX_INSTANCE Nax, UINT32 tid, BYTE status, const PBYTE data, UINT32 data_len, PBYTE frame, UINT32 frame_cap, PBYTE env, UINT32 env_cap, PBYTE resp, UINT32 resp_cap );
+#elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_TCP
+FUNC BOOL NaxSendResult( PNAX_INSTANCE Nax, UINT32 tid, BYTE status, const PBYTE data, UINT32 data_len, PBYTE frame, UINT32 frame_cap, PBYTE env, UINT32 env_cap, UINT_PTR sock );
 #endif
 
 FUNC BOOL NaxRelayAll( PNAX_INSTANCE Nax, PBYTE result, UINT32 result_cap, PBYTE frame, UINT32 frame_cap, PBYTE env, UINT32 env_cap, NAX_RELAY_CTX* ctx );
@@ -102,6 +113,7 @@ FUNC BOOL NaxRelayAll( PNAX_INSTANCE Nax, PBYTE result, UINT32 result_cap, PBYTE
 FUNC VOID NaxHttpMain( PNAX_INSTANCE Nax );
 FUNC VOID NaxSmbMain( PNAX_INSTANCE Nax );
 FUNC VOID NaxBlobMain( PNAX_INSTANCE Nax );
+FUNC VOID NaxTcpMain( PNAX_INSTANCE Nax );
 
 /* ========= [ NaxSend alias ] ========= */
 
@@ -114,6 +126,9 @@ FUNC VOID NaxBlobMain( PNAX_INSTANCE Nax );
 #elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_BLOB
 #  define NaxSend           NaxBlobPost
 #  define NaxSendHeartbeat  NaxBlobPost
+#elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_TCP
+#  define NaxSend           NaxTcpPost
+#  define NaxSendHeartbeat  NaxTcpPost
 #else
 #  error "Unknown NAX_TRANSPORT_PROFILE"
 #endif

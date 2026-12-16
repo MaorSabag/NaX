@@ -124,6 +124,12 @@ FUNC UINT32  NaxProcessShells( PNAX_INSTANCE Nax, PBYTE out, UINT32 out_cap );
 
 FUNC UINT32 NaxProcessTunnels( PNAX_INSTANCE Nax, PBYTE out, UINT32 outCap );
 FUNC VOID   NaxTunnelDispatch( PNAX_INSTANCE Nax, BYTE cmdId, PBYTE args, UINT32 argsLen );
+FUNC BOOL   NaxEnsureWs2( PNAX_INSTANCE Nax );
+
+/* ========= [ Transport/Tcp.c — TCP socket helpers ] ========= */
+
+FUNC BOOL NaxTcpLpWrite( PNAX_INSTANCE Nax, UINT_PTR sock, const PBYTE data, UINT32 len );
+FUNC BOOL NaxTcpLpRead( PNAX_INSTANCE Nax, UINT_PTR sock, PBYTE buf, UINT32 buf_cap, UINT32* out_len );
 
 /* ========= [ Bof/Loader.c ] ========= */
 

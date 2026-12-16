@@ -163,6 +163,18 @@ func (p *PluginAgent) BuildPayload(profile adaptix.BuildProfile, agentProfiles [
 		configH = generateSmbConfigH(pipeName, key, 0, 0, watermark, listenerWatermark, gateAPIs)
 		transportProfile = 1
 
+	case "tcp":
+		tcpBindHost, _ := listenerCfg["bind_host"].(string)
+		if tcpBindHost == "" {
+			tcpBindHost = "0.0.0.0"
+		}
+		tcpPort, _ := listenerCfg["port"].(string)
+		if tcpPort == "" {
+			tcpPort = "7443"
+		}
+		configH = generateTcpConfigH(tcpBindHost, tcpPort, key, 0, 0, watermark, listenerWatermark, gateAPIs)
+		transportProfile = 3
+
 	default:
 		sleepMs, jitterPct = parseSleepJitter(agentCfg)
 
@@ -326,6 +338,10 @@ func (p *PluginAgent) BuildPayload(profile adaptix.BuildProfile, agentProfiles [
 	case "smb":
 		pipeName, _ := listenerCfg["pipename"].(string)
 		buildLog(1, "transport=SMB  pipe=%s (async, no sleep)", pipeName)
+	case "tcp":
+		tcpBindHost, _ := listenerCfg["bind_host"].(string)
+		tcpPort, _ := listenerCfg["port"].(string)
+		buildLog(1, "transport=TCP  bind=%s:%s (async, no sleep)", tcpBindHost, tcpPort)
 	default:
 		callbackHost, _ := agentCfg["callback_host"].(string)
 		callbackPort := 8080
@@ -426,10 +442,13 @@ func (p *PluginAgent) BuildPayload(profile adaptix.BuildProfile, agentProfiles [
 	}
 
 	transportSubdir := "http"
-	if transportProfile == 1 {
+	switch transportProfile {
+	case 1:
 		transportSubdir = "smb"
-	} else if transportProfile == 2 {
+	case 2:
 		transportSubdir = "blob"
+	case 3:
+		transportSubdir = "tcp"
 	}
 	buildDir := filepath.Join(naxRoot, "src_beacon", "build", transportSubdir)
 

@@ -14,11 +14,13 @@ AGENT_DIR   := $(NAX_ROOT)/src_server/agent_nonameax
 LISTENER_DIR     := $(NAX_ROOT)/src_server/listener_nonameax_http
 LISTENER_SMB_DIR  := $(NAX_ROOT)/src_server/listener_nonameax_smb
 LISTENER_BLOB_DIR := $(NAX_ROOT)/src_server/listener_nonameax_blob
+LISTENER_TCP_DIR  := $(NAX_ROOT)/src_server/listener_nonameax_tcp
 SERVICE_DIR       := $(NAX_ROOT)/src_server/service_nax_store
 DEPLOY_AGENT         := $(SERVER_DIR)/extenders/agent_nonameax
 DEPLOY_LISTENER      := $(SERVER_DIR)/extenders/listener_nonameax_http
 DEPLOY_LISTENER_SMB  := $(SERVER_DIR)/extenders/listener_nonameax_smb
 DEPLOY_LISTENER_BLOB := $(SERVER_DIR)/extenders/listener_nonameax_blob
+DEPLOY_LISTENER_TCP  := $(SERVER_DIR)/extenders/listener_nonameax_tcp
 DEPLOY_SERVICE       := $(SERVER_DIR)/extenders/service_nax_store
 
 GO           ?= go
@@ -31,9 +33,9 @@ else
   GO_ENV :=
 endif
 
-.PHONY: all clean test verify-sync agent listener listener-smb listener-blob service
+.PHONY: all clean test verify-sync agent listener listener-smb listener-blob listener-tcp service
 
-all: agent listener listener-smb listener-blob service
+all: agent listener listener-smb listener-blob listener-tcp service
 
 agent:
 	@echo "  BUILD  agent_nonameax.so"
@@ -70,6 +72,15 @@ listener-blob:
 	@cp $(LISTENER_BLOB_DIR)/config.yaml   $(DEPLOY_LISTENER_BLOB)/config.yaml
 	@echo "  DEPLOY $(DEPLOY_LISTENER_BLOB)/"
 
+listener-tcp:
+	@echo "  BUILD  listener_nonameax_tcp.so"
+	@mkdir -p $(DEPLOY_LISTENER_TCP)
+	@cd $(LISTENER_TCP_DIR) && $(GO_ENV) $(GO) build -buildmode=plugin \
+		-o $(DEPLOY_LISTENER_TCP)/listener_nonameax_tcp.so .
+	@cp $(LISTENER_TCP_DIR)/ax_config.axs $(DEPLOY_LISTENER_TCP)/ax_config.axs
+	@cp $(LISTENER_TCP_DIR)/config.yaml   $(DEPLOY_LISTENER_TCP)/config.yaml
+	@echo "  DEPLOY $(DEPLOY_LISTENER_TCP)/"
+
 service:
 	@echo "  BUILD  nax_store.so"
 	@mkdir -p $(DEPLOY_SERVICE)
@@ -101,5 +112,6 @@ clean:
 	@rm -f $(DEPLOY_LISTENER)/listener_nonameax_http.so
 	@rm -f $(DEPLOY_LISTENER_SMB)/listener_nonameax_smb.so
 	@rm -f $(DEPLOY_LISTENER_BLOB)/listener_nonameax_blob.so
+	@rm -f $(DEPLOY_LISTENER_TCP)/listener_nonameax_tcp.so
 	@rm -f $(DEPLOY_SERVICE)/nax_store.so
 	@echo "  CLEAN  done"

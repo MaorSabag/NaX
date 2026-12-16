@@ -63,6 +63,8 @@ FUNC VOID NaxMain( VOID ) {
     NaxSmbMain( Nax );
 #elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_BLOB
     NaxBlobMain( Nax );
+#elif NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_TCP
+    NaxTcpMain( Nax );
 #else
     NaxHttpMain( Nax );
 #endif

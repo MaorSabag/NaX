@@ -618,7 +618,7 @@ FUNC VOID NaxHttpMain( PNAX_INSTANCE Nax ) {
         {
             NAX_PIVOT* _pv = Nax->PivotHead;
             while ( _pv ) {
-                if ( _pv->Async->DataSent )
+                if ( _pv->Async && _pv->Async->DataSent )
                     pendingPivotDrain = TRUE;
                 _pv = _pv->Next;
             }

@@ -164,29 +164,54 @@ func cmdSocks(agentData adaptix.AgentData, args map[string]any) (adaptix.TaskDat
 
 func cmdLink(agentData adaptix.AgentData, args map[string]any) (adaptix.TaskData, adaptix.ConsoleMessageData, error) {
 	subcommand := adaptix.GetStringArgDefault(args, "subcommand", "")
-	if subcommand != "smb" {
+
+	switch subcommand {
+	case "smb":
+		target := adaptix.GetStringArgDefault(args, "target", "")
+		pipename := adaptix.GetStringArgDefault(args, "pipename", "")
+		if target == "" || pipename == "" {
+			return adaptix.TaskData{}, adaptix.ConsoleMessageData{},
+				errors.New("nonameax: link smb: 'target' and 'pipename' required")
+		}
+		pipe := fmt.Sprintf("\\\\%s\\pipe\\%s", target, pipename)
+		pipeBytes := []byte(pipe)
+		// cmd_id(1)=CMD_LINK | args_len(4LE) | link_type(1) | name_len(4LE) | pipename
+		argsLen := 1 + 4 + len(pipeBytes)
+		data := make([]byte, 5+argsLen)
+		data[0] = CMD_LINK
+		binary.LittleEndian.PutUint32(data[1:5], uint32(argsLen))
+		data[5] = 1 // link_type=SMB
+		binary.LittleEndian.PutUint32(data[6:10], uint32(len(pipeBytes)))
+		copy(data[10:], pipeBytes)
+		task := adaptix.TaskData{Type: taskTypeTask, Data: data, Sync: true}
+		msg := adaptix.ConsoleMessageData{Status: messageSeverityInfo, Message: fmt.Sprintf("link smb %s queued", pipe)}
+		return task, msg, nil
+
+	case "tcp":
+		target := adaptix.GetStringArgDefault(args, "target", "")
+		port := adaptix.GetStringArgDefault(args, "port", "")
+		if target == "" || port == "" {
+			return adaptix.TaskData{}, adaptix.ConsoleMessageData{},
+				errors.New("nonameax: link tcp: 'target' and 'port' required")
+		}
+		endpoint := fmt.Sprintf("%s:%s", target, port)
+		endpointBytes := []byte(endpoint)
+		// cmd_id(1)=CMD_LINK | args_len(4LE) | link_type(1) | name_len(4LE) | endpoint
+		argsLen := 1 + 4 + len(endpointBytes)
+		data := make([]byte, 5+argsLen)
+		data[0] = CMD_LINK
+		binary.LittleEndian.PutUint32(data[1:5], uint32(argsLen))
+		data[5] = 2 // link_type=TCP
+		binary.LittleEndian.PutUint32(data[6:10], uint32(len(endpointBytes)))
+		copy(data[10:], endpointBytes)
+		task := adaptix.TaskData{Type: taskTypeTask, Data: data, Sync: true}
+		msg := adaptix.ConsoleMessageData{Status: messageSeverityInfo, Message: fmt.Sprintf("link tcp %s queued", endpoint)}
+		return task, msg, nil
+
+	default:
 		return adaptix.TaskData{}, adaptix.ConsoleMessageData{},
-			errors.New("nonameax: link: subcommand must be 'smb'")
+			errors.New("nonameax: link: subcommand must be 'smb' or 'tcp'")
 	}
-	target := adaptix.GetStringArgDefault(args, "target", "")
-	pipename := adaptix.GetStringArgDefault(args, "pipename", "")
-	if target == "" || pipename == "" {
-		return adaptix.TaskData{}, adaptix.ConsoleMessageData{},
-			errors.New("nonameax: link smb: 'target' and 'pipename' required")
-	}
-	pipe := fmt.Sprintf("\\\\%s\\pipe\\%s", target, pipename)
-	pipeBytes := []byte(pipe)
-	// cmd_id(1)=CMD_LINK | args_len(4LE) | link_type(1) | pipename_len(4LE) | pipename
-	argsLen := 1 + 4 + len(pipeBytes)
-	data := make([]byte, 5+argsLen)
-	data[0] = CMD_LINK
-	binary.LittleEndian.PutUint32(data[1:5], uint32(argsLen))
-	data[5] = 1 // link_type=SMB
-	binary.LittleEndian.PutUint32(data[6:10], uint32(len(pipeBytes)))
-	copy(data[10:], pipeBytes)
-	task := adaptix.TaskData{Type: taskTypeTask, Data: data, Sync: true}
-	msg := adaptix.ConsoleMessageData{Status: messageSeverityInfo, Message: fmt.Sprintf("link smb %s queued", pipe)}
-	return task, msg, nil
 }
 
 func cmdUnlink(agentData adaptix.AgentData, args map[string]any) (adaptix.TaskData, adaptix.ConsoleMessageData, error) {
@@ -218,9 +243,6 @@ func resultLink(agentData adaptix.AgentData, taskId uint32, data []byte) string 
 	watermark := fmt.Sprintf("%08x", binary.LittleEndian.Uint32(data[1:5]))
 	beat := data[5:]
 	naxLogInfo("CMD_LINK: parent=%d linkType=%d wm=%s beatLen=%d", agentData.Id, linkType, watermark, len(beat))
-	if len(beat) >= 16 {
-		naxLogInfo("CMD_LINK: beat sessionId=%s cipherLen=%d", string(beat[:16]), len(beat)-16)
-	}
 	if Ts != nil {
 		childAgentId, linkErr := Ts.TsListenerInteralHandler(watermark, beat)
 		if linkErr != nil {
@@ -234,8 +256,11 @@ func resultLink(agentData adaptix.AgentData, taskId uint32, data []byte) string 
 			_ = Ts.TsAgentUpdateDataPartial(childAgentId, struct {
 				Mark *string `json:"mark"`
 			}{Mark: &emptyMark})
-			if linkType == 1 {
+			switch linkType {
+			case 1:
 				return fmt.Sprintf("----- New SMB pivot agent: [%d]===[%d] (pivot: %s) -----", agentData.Id, childAgentId, pivotIdStr)
+			case 2:
+				return fmt.Sprintf("----- New TCP pivot agent: [%d]===[%d] (pivot: %s) -----", agentData.Id, childAgentId, pivotIdStr)
 			}
 		} else {
 			return "link failed: listener returned empty agent ID"
@@ -255,8 +280,17 @@ func resultUnlink(agentData adaptix.AgentData, data []byte) string {
 		if pivotType != 0 {
 			_ = Ts.TsPivotDelete(pivotId)
 			deletePivotFromStore(pivotId)
-			msgParent := fmt.Sprintf("SMB agent disconnected %d", childAgentId)
-			msgChild := fmt.Sprintf(" ----- SMB agent disconnected from [%d] ----- ", parentAgentId)
+			var label string
+			switch pivotType {
+			case 1:
+				label = "SMB"
+			case 2:
+				label = "TCP"
+			default:
+				label = "pivot"
+			}
+			msgParent := fmt.Sprintf("%s agent disconnected %d", label, childAgentId)
+			msgChild := fmt.Sprintf(" ----- %s agent disconnected from [%d] ----- ", label, parentAgentId)
 			Ts.TsAgentConsoleOutput(childAgentId, "", messageSeveritySuccess, msgChild, "\n", true)
 			return msgParent
 		}

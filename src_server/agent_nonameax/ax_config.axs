@@ -25,6 +25,8 @@ event.on_processbrowser_list(function(agentId) { ax.execute_browser(agentId, "ps
 function GenerateUI(listeners_type)
 {
     let isSmb = listeners_type.includes("NoNameAxSMB");
+    let isTcp = listeners_type.includes("NoNameAxTCP");
+    let isInternalTransport = isSmb || isTcp;
     let container = form.create_container();
 
     // ========= [ Tab 1: Beacon ] =========
@@ -32,7 +34,7 @@ function GenerateUI(listeners_type)
     let tab1 = form.create_gridlayout();
     let t1r = 0;
 
-    if (!isSmb) {
+    if (!isInternalTransport) {
         let spinSleep = form.create_spin();
         spinSleep.setRange(1, 3600);
         spinSleep.setValue(10);
@@ -275,7 +277,7 @@ function GenerateUI(listeners_type)
     return {
         ui_panel: rootPanel,
         ui_container: container,
-        ui_height: isSmb ? 300 : 420,
+        ui_height: isInternalTransport ? 300 : 420,
         ui_width: 450
     };
 }
@@ -457,8 +459,12 @@ function RegisterCommands(listenerType)
     cmd_link_smb.addArgString("target", true, "Target hostname or IP (e.g. DC01 or 10.0.0.5)");
     cmd_link_smb.addArgString("pipename", true, "Pipe name on the target (e.g. naxsmb)");
 
+    let cmd_link_tcp = ax.create_command("tcp", "Connect to a child beacon's TCP bind port", "link tcp {target} {port}", "Queuing link tcp...");
+    cmd_link_tcp.addArgString("target", true, "Target hostname or IP (e.g. 10.0.0.5)");
+    cmd_link_tcp.addArgString("port", true, "TCP port the child is listening on (e.g. 7443)");
+
     let cmd_link = ax.create_command("link", "Link to a child beacon via named pipe or TCP");
-    cmd_link.addSubCommands([cmd_link_smb]);
+    cmd_link.addSubCommands([cmd_link_smb, cmd_link_tcp]);
 
     // ---- unlink ----
     let cmd_unlink = ax.create_command("unlink", "Disconnect a linked pivot agent", "unlink {pivot_id}", "Queuing unlink...");

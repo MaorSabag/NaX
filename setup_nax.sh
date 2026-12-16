@@ -1,7 +1,7 @@
 #!/bin/bash
 # setup_nax.sh - Build and deploy NaX extenders to an Adaptix Server directory.
 #
-# Builds the 5 Go server plugins (agent, HTTP/SMB/Blob listeners, service),
+# Builds the 6 Go server plugins (agent, HTTP/SMB/TCP/Blob listeners, service),
 # deploys them to Server/extenders/, writes nax_root.conf so the agent plugin
 # can find the NaX source tree at runtime, and registers them in profile.yaml.
 #
@@ -76,10 +76,11 @@ Optional:
 
 Actions:
   all                 Check prereqs + sync modules + build all + deploy + register
-  plugins             Sync modules + build and deploy all 5 plugins
+  plugins             Sync modules + build and deploy all 6 plugins
   agent               Build and deploy agent plugin only
   listener-http       Build and deploy HTTP listener only
   listener-smb        Build and deploy SMB listener only
+  listener-tcp        Build and deploy TCP listener only
   listener-blob       Build and deploy Blob listener only
   service             Build and deploy nax_store service only
   deploy              Deploy only (copy configs, axscripts, templates) - no build
@@ -280,6 +281,7 @@ sync_go_modules() {
         "$NAX_ROOT/src_server/agent_nonameax"
         "$NAX_ROOT/src_server/listener_nonameax_http"
         "$NAX_ROOT/src_server/listener_nonameax_smb"
+        "$NAX_ROOT/src_server/listener_nonameax_tcp"
         "$NAX_ROOT/src_server/listener_nonameax_blob"
         "$NAX_ROOT/src_server/service_nax_store"
     )
@@ -388,6 +390,20 @@ build_deploy_listener_smb() {
     info_msg "SMB listener deployed to $dest"
 }
 
+build_deploy_listener_tcp() {
+    local dest="$EXTENDERS_DIR/listener_nonameax_tcp"
+    mkdir -p "$dest" || error_exit "Failed to create $dest"
+
+    step_msg "Building listener_nonameax_tcp plugin..."
+    make -C "$NAX_ROOT/src_server" listener-tcp \
+        SERVER_DIR="$SERVER_DIR" \
+        GOEXPERIMENT="$GOEXPERIMENT" \
+        GO="$GO_BIN" \
+        || error_exit "Failed to build TCP listener plugin"
+
+    info_msg "TCP listener deployed to $dest"
+}
+
 build_deploy_listener_blob() {
     local dest="$EXTENDERS_DIR/listener_nonameax_blob"
     mkdir -p "$dest" || error_exit "Failed to create $dest"
@@ -420,6 +436,7 @@ build_deploy_all() {
     build_deploy_agent
     build_deploy_listener_http
     build_deploy_listener_smb
+    build_deploy_listener_tcp
     build_deploy_listener_blob
     build_deploy_service
 }
@@ -461,6 +478,17 @@ deploy_listener_smb() {
     info_msg "SMB listener configs deployed to $dest"
 }
 
+deploy_listener_tcp() {
+    local dest="$EXTENDERS_DIR/listener_nonameax_tcp"
+    local src="$NAX_ROOT/src_server/listener_nonameax_tcp"
+    mkdir -p "$dest" || error_exit "Failed to create $dest"
+
+    step_msg "Deploying listener_nonameax_tcp configs..."
+    cp "$src/ax_config.axs" "$dest/ax_config.axs"
+    cp "$src/config.yaml"   "$dest/config.yaml"
+    info_msg "TCP listener configs deployed to $dest"
+}
+
 deploy_listener_blob() {
     local dest="$EXTENDERS_DIR/listener_nonameax_blob"
     local src="$NAX_ROOT/src_server/listener_nonameax_blob"
@@ -487,6 +515,7 @@ deploy_all() {
     deploy_agent
     deploy_listener_http
     deploy_listener_smb
+    deploy_listener_tcp
     deploy_listener_blob
     deploy_service
 }
@@ -504,6 +533,7 @@ add_to_profile() {
         "extenders/agent_nonameax/config.yaml"
         "extenders/listener_nonameax_http/config.yaml"
         "extenders/listener_nonameax_smb/config.yaml"
+        "extenders/listener_nonameax_tcp/config.yaml"
         "extenders/listener_nonameax_blob/config.yaml"
         "extenders/service_nax_store/config.yaml"
     )
@@ -541,6 +571,7 @@ print_summary() {
     [ -f "$EXTENDERS_DIR/agent_nonameax/agent_nonameax.so" ]              && echo "    - agent_nonameax"
     [ -f "$EXTENDERS_DIR/listener_nonameax_http/listener_nonameax_http.so" ] && echo "    - listener_nonameax_http"
     [ -f "$EXTENDERS_DIR/listener_nonameax_smb/listener_nonameax_smb.so" ]    && echo "    - listener_nonameax_smb"
+    [ -f "$EXTENDERS_DIR/listener_nonameax_tcp/listener_nonameax_tcp.so" ]    && echo "    - listener_nonameax_tcp"
     [ -f "$EXTENDERS_DIR/listener_nonameax_blob/listener_nonameax_blob.so" ] && echo "    - listener_nonameax_blob"
     [ -f "$EXTENDERS_DIR/service_nax_store/nax_store.so" ]                   && echo "    - service_nax_store"
     echo ""
@@ -555,7 +586,7 @@ case $ACTION in
         check_prereqs
         detect_goexperiment
         sync_go_modules
-        step_msg "Full install: all 5 plugins"
+        step_msg "Full install: all 6 plugins"
         build_deploy_all
         add_to_profile
         print_summary
@@ -564,7 +595,7 @@ case $ACTION in
         find_go
         detect_goexperiment
         sync_go_modules
-        step_msg "Building all 5 plugins (skipping prereq check)"
+        step_msg "Building all 6 plugins (skipping prereq check)"
         build_deploy_all
         add_to_profile
         print_summary
@@ -590,6 +621,14 @@ case $ACTION in
         detect_goexperiment
         sync_go_modules
         build_deploy_listener_smb
+        add_to_profile
+        print_summary
+        ;;
+    listener-tcp)
+        find_go
+        detect_goexperiment
+        sync_go_modules
+        build_deploy_listener_tcp
         add_to_profile
         print_summary
         ;;

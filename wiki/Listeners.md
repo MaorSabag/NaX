@@ -1,20 +1,21 @@
 # Listeners
 
-NaX supports three transport types, each implemented as a separate Adaptix listener plugin. All three share the same wire protocol (AES-128-CBC encrypted frames) and the same beacon command set — the transport is chosen at payload generation time and baked into Config.h.
+NaX supports four transport types, each implemented as a separate Adaptix listener plugin. All four share the same wire protocol (AES-128-CBC encrypted frames) and the same beacon command set — the transport is chosen at payload generation time and baked into Config.h.
 
 ---
 
 ## Transport Comparison
 
-| | HTTP | SMB | Blob |
-|---|---|---|---|
-| **Direction** | Beacon polls server | Parent writes pipe | Beacon polls Azure Blob Storage |
-| **Encryption** | AES-128-CBC + TLS | AES-128-CBC (pipe is local) | AES-128-CBC + TLS (HTTPS to Azure) |
-| **Egress** | Direct or via proxy (WinHTTP auto-proxy) | None — child routes through parent | HTTPS 443 to `*.blob.core.windows.net` |
-| **Latency** | Real-time at sleep 0 | Pipe poll at 100ms | Double-hop: beacon poll + server poll |
-| **Malleable profile** | Yes — full GET/POST config | No | No |
-| **Pivoting** | Can be SMB parent | Cannot be parent (child only) | Can be SMB parent |
-| **Use case** | Primary egress channel | Lateral movement, internal pivoting | Restrictive networks, domain-fronting alternative, long-haul C2 |
+| | HTTP | SMB | TCP | Blob |
+|---|---|---|---|---|
+| **Direction** | Beacon polls server | Parent writes pipe | Parent connects to bound socket | Beacon polls Azure Blob Storage |
+| **Encryption** | AES-128-CBC + TLS | AES-128-CBC (pipe is local) | AES-128-CBC (raw TCP) | AES-128-CBC + TLS (HTTPS to Azure) |
+| **Egress** | Direct or via proxy (WinHTTP auto-proxy) | None — child routes through parent | None — child routes through parent | HTTPS 443 to `*.blob.core.windows.net` |
+| **Latency** | Real-time at sleep 0 | Event-driven via pipe events | Event-driven via WSA events | Double-hop: beacon poll + server poll |
+| **Malleable profile** | Yes — full GET/POST config | No | No | No |
+| **Pivoting** | Can be SMB/TCP parent | Cannot be parent (child only) | Cannot be parent (child only) | Can be SMB/TCP parent |
+| **Cross-platform** | No | No | Yes — compatible with NaxDarks TCP | No |
+| **Use case** | Primary egress channel | Lateral movement (Windows only) | Cross-platform pivoting (Linux ↔ Windows) | Restrictive networks, domain-fronting alternative, long-haul C2 |
 
 ---
 
@@ -138,6 +139,85 @@ The parent runs `NaxProcessPivots` on each heartbeat cycle, polling all linked p
 - The default `naxsmb` is recognizable — always change it for real operations
 - Named pipe connections are visible to EDR products monitoring pipe creation and `CreateFileA` calls
 - SMB beacons have no direct network egress — they are invisible to network-level monitoring
+
+---
+
+## TCP Listener
+
+The TCP listener creates a bind-type TCP socket listener. The beacon binds to a port and waits for a parent agent to connect. All C2 traffic flows through the parent's transport channel (HTTP, Blob, or any other egress transport). TCP beacons do not egress directly — they are used for cross-platform pivoting between NaX (Windows) and NaxDarks (Linux) agents.
+
+The TCP wire protocol is compatible with NaxDarks TCP bind, enabling all pivoting combinations:
+
+```
+NaxDarks (HTTPS/TCP/GitLab/Graph) → NaX TCP bind → ...
+NaX (HTTP/SMB/Blob)               → NaX TCP bind → ...
+NaX (HTTP/SMB/Blob)               → NaxDarks TCP bind → ...
+```
+
+### Creating a TCP Listener
+
+In the Adaptix UI: **Listeners > New > NoNameAx TCP**
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| Bind Host | `0.0.0.0` | Interface the beacon listens on. Use `0.0.0.0` for all interfaces or a specific IP to restrict binding. |
+| Port | `7443` | TCP port the beacon binds to. |
+| Encryption Key | *(auto-generated)* | 32 hex chars (16-byte AES-128 key). Click **Generate** for a new one. |
+
+The TCP listener is an **internal** listener — it has no server-side network component. It registers with Adaptix so the agent extender can generate TCP payloads and route pivot traffic.
+
+### Deployment Flow
+
+1. Create the TCP listener in Adaptix
+2. Generate a TCP beacon payload (sleep and jitter are automatically set to 0 — TCP beacons are passive)
+3. Deploy the TCP beacon on the target via file upload, lateral movement, or any execution method
+4. The TCP beacon binds to `<bind_host>:<port>` and waits for a parent connection
+5. From a parent beacon (HTTP, Blob, or any egress transport), run `link tcp <target> <port>`
+6. The parent connects to the child's socket, reads the registration frame, and forwards it to the teamserver
+7. The child beacon appears as a linked agent in the Adaptix UI
+
+### How Traffic Flows
+
+```
+Child TCP beacon ←→ Raw TCP socket ←→ Parent beacon ←→ Teamserver
+```
+
+The parent includes the child's TCP socket event in its `WaitForMultipleObjects` array, so it wakes immediately when the child has data — no polling. Tasks for the child are delivered via `CMD_PIVOT_EXEC`, which writes them to the child's socket using the length-prefixed (LP) wire format.
+
+### Wire Protocol (v2 Beat)
+
+The TCP bind beacon uses the v2 registration beat format, which embeds the child's AES key so the parent can send encrypted pings (NO_TASKS keepalives):
+
+```
+LP: [wm(4)] [aes_key(16)] [sessionId(16)] [AES-CBC(REGISTER_frame)]
+```
+
+This is the same format used by NaxDarks TCP bind, ensuring cross-platform compatibility. The parent auto-detects TLS vs raw TCP by peeking at the first byte (0x16 = TLS ClientHello). NaX TCP beacons always use raw TCP (no TLS).
+
+### Cross-Platform Pivoting
+
+TCP is the only NaX transport designed for cross-platform pivoting with NaxDarks. Both agents use the same wire-v0 frame format and v2 beat registration, allowing seamless chaining:
+
+| Parent | Child | Command |
+|--------|-------|---------|
+| NaX HTTP/Blob/SMB | NaX TCP | `link tcp <ip> <port>` |
+| NaX HTTP/Blob/SMB | NaxDarks TCP | `link tcp <ip> <port>` |
+| NaxDarks HTTPS/TCP/Gitlab/Blob | NaX TCP | `link tcp <ip> <port> <raw>` |
+
+Multi-hop chains work as expected:
+
+```
+NaX Blob → NaX SMB bind → NaX TCP bind → NaX TCP bind → ...
+NaX HTTP → NaX TCP bind → NaxDarks TCP bind → ...
+```
+
+### OPSEC Notes
+
+- TCP bind beacons open a listening socket — this is visible to EDR products monitoring `bind()` and `listen()` calls
+- Choose a port that blends with the target environment (e.g., common service ports)
+- Use the Bind Host field to restrict the listening interface when only internal pivoting is needed (e.g., `127.0.0.1` or the internal network interface)
+- Raw TCP (no TLS) is used for NaxDarks compatibility — traffic content is AES-128-CBC encrypted but the TCP stream itself is unencrypted
+- TCP beacons have no direct network egress — they are invisible to network-level monitoring unless the bind port is scanned
 
 ---
 
@@ -334,20 +414,23 @@ az group delete --name rg-sync --yes --no-wait
 
 Which features work on which transports.
 
-| Feature | HTTP | SMB | Blob |
-|---------|------|-----|------|
-| Direct egress | Yes | No (routed via parent) | Yes (via Azure) |
-| Malleable C2 profile | Yes | No | No |
-| `profile` command | Yes | No | No |
-| `sleep` / `jitter` | Yes | Yes | Yes |
-| BeaconGate / Sleepmask | Yes | Yes | Yes |
-| BOF execution (sync/async) | Yes | Yes | Yes |
-| File ops (cat/upload/download) | Yes | Yes | Yes |
-| Token operations | Yes | Yes | Yes |
-| Process operations | Yes | Yes | Yes |
-| SMB pivoting (as parent) | Yes | No | Yes |
-| SMB pivoting (as child) | No | Yes | No |
-| Tunneling (SOCKS/portfwd) | Yes | Yes | Yes |
-| SSL/TLS | Configurable | N/A (local pipe) | Always (Azure HTTPS) |
-| Proxy-aware | Yes (WinHTTP auto-proxy) | N/A | Yes (WinHTTP auto-proxy) |
-| Auto SAS refresh | N/A | N/A | Yes (with access key) |
+| Feature | HTTP | SMB | TCP | Blob |
+|---------|------|-----|-----|------|
+| Direct egress | Yes | No (routed via parent) | No (routed via parent) | Yes (via Azure) |
+| Malleable C2 profile | Yes | No | No | No |
+| `profile` command | Yes | No | No | No |
+| `sleep` / `jitter` | Yes | Yes | No (passive, always 0) | Yes |
+| BeaconGate / Sleepmask | Yes | Yes | Yes | Yes |
+| BOF execution (sync/async) | Yes | Yes | Yes | Yes |
+| File ops (cat/upload/download) | Yes | Yes | Yes | Yes |
+| Token operations | Yes | Yes | Yes | Yes |
+| Process operations | Yes | Yes | Yes | Yes |
+| SMB pivoting (as parent) | Yes | No | No | Yes |
+| SMB pivoting (as child) | No | Yes | No | No |
+| TCP pivoting (as parent) | Yes | No | No | Yes |
+| TCP pivoting (as child) | No | No | Yes | No |
+| Cross-platform pivoting | No | No | Yes (NaxDarks compatible) | No |
+| Tunneling (SOCKS/portfwd) | Yes | Yes | Yes | Yes |
+| SSL/TLS | Configurable | N/A (local pipe) | No (raw TCP) | Always (Azure HTTPS) |
+| Proxy-aware | Yes (WinHTTP auto-proxy) | N/A | N/A | Yes (WinHTTP auto-proxy) |
+| Auto SAS refresh | N/A | N/A | N/A | Yes (with access key) |

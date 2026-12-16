@@ -105,7 +105,7 @@ static INT Wrap_PivotExec( PNAX_INSTANCE Nax, const NAX_TASK* task, BYTE* st, PB
     return 0;
 }
 
-#if NAX_TRANSPORT_PROFILE != NAX_TRANSPORT_SMB
+#if NAX_TRANSPORT_PROFILE != NAX_TRANSPORT_SMB && NAX_TRANSPORT_PROFILE != NAX_TRANSPORT_TCP
 static INT Wrap_Profile( PNAX_INSTANCE Nax, const NAX_TASK* task, BYTE* st, PBYTE out, UINT32* out_len ) {
     NaxCmdProfile( Nax, task->Args, (UINT32)task->ArgsLen, out, out_len );
     *st       = out[0];
@@ -157,7 +157,7 @@ FUNC VOID NaxDispatchInit( PNAX_INSTANCE Nax ) {
     Nax->CmdTable[ NAX_CMD_SAVEMEMORY ]    = Wrap_NaxCmdSaveMemory;
     Nax->CmdTable[ NAX_CMD_CHUNKSIZE ]     = Wrap_NaxCmdChunksize;
     Nax->CmdTable[ NAX_CMD_WATCHDOG_SET ]  = Wrap_NaxCmdWatchdogSet;
-#if NAX_TRANSPORT_PROFILE != NAX_TRANSPORT_SMB
+#if NAX_TRANSPORT_PROFILE != NAX_TRANSPORT_SMB && NAX_TRANSPORT_PROFILE != NAX_TRANSPORT_TCP
     Nax->CmdTable[ NAX_CMD_PROFILE ]       = Wrap_Profile;
 #endif
     Nax->CmdTable[ NAX_CMD_BOF_STOMP ]     = Wrap_NaxCmdBofStomp;

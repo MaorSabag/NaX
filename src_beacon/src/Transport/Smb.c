@@ -9,6 +9,7 @@
 #include "Config.h"
 #include "Transport.h"
 #include "Pipe.h"
+#include "Pivot.h"
 
 #if NAX_TRANSPORT_PROFILE == NAX_TRANSPORT_SMB
 
@@ -325,10 +326,11 @@ FUNC VOID NaxSmbMain( PNAX_INSTANCE Nax ) {
                 break;
             }
 
-            /* arm pivot child reads */
+            /* arm pivot child reads (SMB only — TCP pivots have no Async) */
             NAX_PIVOT* _pv = Nax->PivotHead;
             while ( _pv ) {
-                NaxPostPivotHeaderRead( Nax, _pv );
+                if ( _pv->Type == NAX_PIV_T_SMB )
+                    NaxPostPivotHeaderRead( Nax, _pv );
                 _pv = _pv->Next;
             }
 
@@ -343,8 +345,10 @@ FUNC VOID NaxSmbMain( PNAX_INSTANCE Nax ) {
             waitHandles[handleCount++] = hReadEvent;
             _pv = Nax->PivotHead;
             while ( _pv && handleCount < 64 ) {
-                if ( _pv->Async->RdPending )
+                if ( _pv->Type == NAX_PIV_T_SMB && _pv->Async && _pv->Async->RdPending )
                     waitHandles[handleCount++] = _pv->Async->OvRead.hEvent;
+                else if ( _pv->Type == NAX_PIV_T_TCP && _pv->SockEvent )
+                    waitHandles[handleCount++] = _pv->SockEvent;
                 _pv = _pv->Next;
             }
             if ( Nax->JobWakeEvent && handleCount < 64 )
@@ -373,6 +377,8 @@ FUNC VOID NaxSmbMain( PNAX_INSTANCE Nax ) {
 
             if ( wait == WAIT_OBJECT_0 ) {
                 pipe_ok = SmbHandleParentData( Nax, rdOk, &ovRead, &nRead, hdrBuf, hPipe, hReadEvent, hWriteEvent, io_buf, IO_CAP, plain_buf, result_buf, RESULT_CAP, frame_buf, FRAME_CAP, env_buf, FRAME_CAP );
+                /* TCP pivot children now have WSA events in the WFMO
+                 * array, so their responses wake us without polling */
             } else if ( wait == WAIT_TIMEOUT || ( wait > WAIT_OBJECT_0 && wait < WAIT_OBJECT_0 + handleCount ) ) {
                 Nax->Kernel32.CancelIo( hPipe );
                 DWORD nHdr = 0;
@@ -394,8 +400,24 @@ FUNC VOID NaxSmbMain( PNAX_INSTANCE Nax ) {
             BOOL anyPivotDataSent = FALSE;
             _pv = Nax->PivotHead;
             while ( _pv ) {
-                if ( _pv->Async->DataSent )
+                if ( _pv->Async && _pv->Async->DataSent )
                     anyPivotDataSent = TRUE;
+                _pv = _pv->Next;
+            }
+
+            /* switch TCP pivot children to blocking for NaxRelayAll.
+             * WSAEnumNetworkEvents resets the event (critical without
+             * this the event stays signalled and WFMO spins forever). */
+            _pv = Nax->PivotHead;
+            while ( _pv ) {
+                if ( _pv->Type == NAX_PIV_T_TCP && _pv->SockEvent && Nax->Ws2.WSAEnumNetworkEvents ) {
+                    WSANETWORKEVENTS _cne;
+                    MmZero( &_cne, sizeof( _cne ) );
+                    Nax->Ws2.WSAEnumNetworkEvents( (SOCKET)_pv->Sock, _pv->SockEvent, &_cne );
+                    Nax->Ws2.WSAEventSelect( (SOCKET)_pv->Sock, _pv->SockEvent, 0 );
+                    unsigned long bm = 0;
+                    Nax->Ws2.ioctlsocket( (SOCKET)_pv->Sock, NAX_FIONBIO, &bm );
+                }
                 _pv = _pv->Next;
             }
 
@@ -405,6 +427,14 @@ FUNC VOID NaxSmbMain( PNAX_INSTANCE Nax ) {
             rctx.DataRelayed  = FALSE;
             rctx.TunnelRelayed = FALSE;
             pipe_ok = NaxRelayAll( Nax, result_buf, RESULT_CAP, frame_buf, FRAME_CAP, env_buf, FRAME_CAP, &rctx );
+
+            /* re-arm TCP pivot child socket events */
+            _pv = Nax->PivotHead;
+            while ( _pv ) {
+                if ( _pv->Type == NAX_PIV_T_TCP && _pv->SockEvent && Nax->Ws2.WSAEventSelect )
+                    Nax->Ws2.WSAEventSelect( (SOCKET)_pv->Sock, _pv->SockEvent, NAX_FD_READ | NAX_FD_CLOSE );
+                _pv = _pv->Next;
+            }
 
             if ( Nax->JobWakeEvent )
                 Nax->Kernel32.ResetEvent( Nax->JobWakeEvent );

@@ -378,7 +378,10 @@ typedef struct _NAX_PIVOT_ASYNC {
 
 typedef struct _NAX_PIVOT {
     UINT32            Id;
+    BYTE              Type;
     HANDLE            hPipe;
+    UINT_PTR          Sock;
+    HANDLE            SockEvent;
     NAX_PIVOT_ASYNC*  Async;
     struct _NAX_PIVOT* Next;
 } NAX_PIVOT;

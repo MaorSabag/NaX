@@ -7,6 +7,8 @@
 #   src/Commands/{Dispatch,Whoami,Sleep}.c
 #
 # To build with SMB transport:  make NAX_TRANSPORT_PROFILE=1
+# To build with Blob transport: make NAX_TRANSPORT_PROFILE=2
+# To build with TCP transport:  make NAX_TRANSPORT_PROFILE=3
 
 CC      := x86_64-w64-mingw32-gcc
 NASM    := nasm
@@ -36,6 +38,8 @@ ifeq ($(NAX_TRANSPORT_PROFILE),1)
 LINK_LIBS := -lbcrypt
 else ifeq ($(NAX_TRANSPORT_PROFILE),2)
 LINK_LIBS := -lwinhttp -lbcrypt
+else ifeq ($(NAX_TRANSPORT_PROFILE),3)
+LINK_LIBS := -lbcrypt -lws2_32
 else
 LINK_LIBS := -lwinhttp -lbcrypt -liphlpapi
 endif
@@ -45,6 +49,8 @@ ifeq ($(NAX_TRANSPORT_PROFILE),1)
 BUILD   := build/smb
 else ifeq ($(NAX_TRANSPORT_PROFILE),2)
 BUILD   := build/blob
+else ifeq ($(NAX_TRANSPORT_PROFILE),3)
+BUILD   := build/tcp
 else
 BUILD   := build/http
 endif
@@ -72,6 +78,9 @@ C_SRCS_TRANSPORT := Smb.c Relay.c Pivot.c Tunnel.c
 else ifeq ($(NAX_TRANSPORT_PROFILE),2)
 # Blob variant: Azure Blob dead-drop + relay + pivot/tunnel dispatch
 C_SRCS_TRANSPORT := Blob.c Relay.c PackerProfile.c Profile.c Pivot.c Tunnel.c
+else ifeq ($(NAX_TRANSPORT_PROFILE),3)
+# TCP variant: raw TCP bind transport + relay + pivot/tunnel dispatch
+C_SRCS_TRANSPORT := Tcp.c Relay.c Pivot.c Tunnel.c
 else
 # HTTP variant: full HTTP + profile + pivot parent-side
 C_SRCS_TRANSPORT := Http.c HttpCodec.c Smb.c Relay.c PackerProfile.c Profile.c Pivot.c Tunnel.c
